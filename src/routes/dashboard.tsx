@@ -37,16 +37,19 @@ const calls = [
   { broker: "Hana Ito", room: "Small Cap Rumor Desk", result: "-1.3%", up: false, date: "Mar 10" },
 ];
 
-const seeded = [
+type ChatMessage = { role: "assistant" | "user"; text: string };
+
+const seeded: ChatMessage[] = [
   {
-    role: "assistant" as const,
+    role: "assistant",
     text: "I can walk through valuation, hedging, tax treatment or any broker call in your rooms. What are we looking at?",
   },
 ];
 
 function Dashboard() {
-  const [messages, setMessages] = useState(seeded);
+  const [messages, setMessages] = useState<ChatMessage[]>(seeded);
   const [input, setInput] = useState("");
+
 
   const send = () => {
     const q = input.trim();
