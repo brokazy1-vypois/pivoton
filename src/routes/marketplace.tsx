@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { EyeOff, ShieldCheck, Wallet, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { DeepAnalysisModal } from "@/components/marketplace/DeepAnalysisModal";
+import { MARKETPLACE_RUMORS } from "@/data/marketplace-rumors";
+import type { MarketplaceRumor } from "@/types/market-analysis";
 
 export const Route = createFileRoute("/marketplace")({
   head: () => ({
@@ -24,40 +28,15 @@ export const Route = createFileRoute("/marketplace")({
   component: Marketplace,
 });
 
-const rumors = [
-  {
-    id: "RM-4471",
-    sector: "Semiconductors",
-    index: "NASDAQ-100",
-    conviction: 86,
-    firms: 4,
-    cap: "$25,000",
-    window: "Opens tomorrow 09:30 ET",
-    trend: [22, 30, 27, 41, 38, 52, 61, 58, 74],
-  },
-  {
-    id: "RM-4472",
-    sector: "Clean Energy ETF",
-    index: "S&P 500",
-    conviction: 71,
-    firms: 3,
-    cap: "$40,000",
-    window: "Opens tomorrow 09:30 ET",
-    trend: [48, 44, 51, 47, 55, 53, 62, 66, 64],
-  },
-  {
-    id: "RM-4473",
-    sector: "Regional Banking",
-    index: "Russell 2000",
-    conviction: 64,
-    firms: 2,
-    cap: "$12,000",
-    window: "Opens tomorrow 09:30 ET",
-    trend: [70, 62, 65, 58, 60, 54, 57, 49, 53],
-  },
-];
-
 function Marketplace() {
+  const [selectedRumor, setSelectedRumor] = useState<MarketplaceRumor | null>(null);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+
+  const openAnalysis = (rumor: MarketplaceRumor) => {
+    setSelectedRumor(rumor);
+    setAnalysisOpen(true);
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
       <Badge variant="outline" className="border-primary/40 text-primary">
@@ -82,11 +61,30 @@ function Marketplace() {
       </div>
 
       <div className="mt-12 grid gap-6 lg:grid-cols-3">
-        {rumors.map((r) => (
-          <div key={r.id} className="panel flex flex-col p-7">
+        {MARKETPLACE_RUMORS.map((r) => (
+          <div
+            key={r.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => openAnalysis(r)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openAnalysis(r);
+              }
+            }}
+            className="panel flex cursor-pointer flex-col p-7 text-left transition-colors hover:border-primary/40 hover:bg-surface-2/40"
+          >
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-muted-foreground">{r.id}</span>
-              <Badge variant="secondary" className="gap-1">
+              <Badge
+                variant="secondary"
+                className="gap-1 cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openAnalysis(r);
+                }}
+              >
                 <EyeOff className="h-3 w-3" /> Ticker hidden
               </Badge>
             </div>
@@ -115,7 +113,12 @@ function Marketplace() {
             <div className="mt-6 flex gap-2">
               <Button
                 className="flex-1"
-                onClick={() => toast("Card funding coming soon", { description: "Wallet deposits will accept credit and debit cards." })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toast("Card funding coming soon", {
+                    description: "Wallet deposits will accept credit and debit cards.",
+                  });
+                }}
               >
                 <Wallet className="mr-1.5 h-4 w-4" /> Fund & reserve
               </Button>
@@ -129,6 +132,15 @@ function Marketplace() {
         Deposits sit in your Pivoton wallet until the position opens. Unfilled reservations are
         released back in full.
       </div>
+
+      <DeepAnalysisModal
+        rumor={selectedRumor}
+        open={analysisOpen}
+        onOpenChange={(open) => {
+          setAnalysisOpen(open);
+          if (!open) setSelectedRumor(null);
+        }}
+      />
     </div>
   );
 }

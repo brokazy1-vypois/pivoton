@@ -3,6 +3,7 @@ import { Check, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/context/AuthContext";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -71,6 +72,26 @@ const plans = [
 ];
 
 function Pricing() {
+  const { user, upgradeToPremium, openAuthModal } = useAuth();
+
+  const handlePlanClick = (planName: string, highlight: boolean) => {
+    if (planName === "Premium" && highlight) {
+      if (!user) {
+        openAuthModal("Sign in to subscribe to Pivoton Premium.");
+        return;
+      }
+      upgradeToPremium();
+      toast.success("Pivoton Premium activated — unlimited AI finance agent unlocked", {
+        description: "Card checkout will be wired when payments go live. Premium is active for this session.",
+      });
+      return;
+    }
+
+    toast("Card checkout coming soon", {
+      description: `${planName} will be payable by credit or debit card once payments are switched on.`,
+    });
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-20">
       <div className="max-w-2xl">
@@ -110,14 +131,10 @@ function Pricing() {
             <Button
               className="mt-8"
               variant={plan.highlight ? "default" : "secondary"}
-              onClick={() =>
-                toast("Card checkout coming soon", {
-                  description: `${plan.name} will be payable by credit or debit card once payments are switched on.`,
-                })
-              }
+              onClick={() => handlePlanClick(plan.name, plan.highlight)}
             >
               <CreditCard className="mr-1.5 h-4 w-4" />
-              {plan.cta}
+              {plan.name === "Premium" && user?.isPremium ? "Premium active" : plan.cta}
             </Button>
           </div>
         ))}

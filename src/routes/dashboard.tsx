@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Send, Sparkle, TrendingDown, TrendingUp } from "lucide-react";
+import { Sparkle, TrendingDown, TrendingUp } from "lucide-react";
+import { FinanceAgentProvider } from "@/context/FinanceAgentContext";
+import { FinanceAgentChat } from "@/components/dashboard/FinanceAgentChat";
+import { AIVoiceBroker } from "@/components/dashboard/AIVoiceBroker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { DASHBOARD_PORTFOLIO } from "@/data/dashboard-portfolio";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -25,45 +27,8 @@ export const Route = createFileRoute("/dashboard")({
   component: Dashboard,
 });
 
-const positions = [
-  { name: "Guaranteed ETF ladder A", value: "$8,420", change: "+4.2%", up: true, covered: true },
-  { name: "Semiconductor rumor RM-4471", value: "$3,100", change: "+1.8%", up: true, covered: true },
-  { name: "Regional banking swing", value: "$1,240", change: "-2.1%", up: false, covered: false },
-];
-
-const calls = [
-  { broker: "Marisol Vega", room: "Pre-open Momentum", result: "+6.4%", up: true, date: "Mar 12" },
-  { broker: "Daniel Okafor", room: "Hedged ETF Rotations", result: "+2.1%", up: true, date: "Mar 11" },
-  { broker: "Hana Ito", room: "Small Cap Rumor Desk", result: "-1.3%", up: false, date: "Mar 10" },
-];
-
-type ChatMessage = { role: "assistant" | "user"; text: string };
-
-const seeded: ChatMessage[] = [
-  {
-    role: "assistant",
-    text: "I can walk through valuation, hedging, tax treatment or any broker call in your rooms. What are we looking at?",
-  },
-];
-
 function Dashboard() {
-  const [messages, setMessages] = useState<ChatMessage[]>(seeded);
-  const [input, setInput] = useState("");
-
-
-  const send = () => {
-    const q = input.trim();
-    if (!q) return;
-    setMessages((m) => [
-      ...m,
-      { role: "user" as const, text: q },
-      {
-        role: "assistant" as const,
-        text: "The live AI finance agent isn't wired up in this preview yet — it will answer from market data, your tracked broker calls and the Q&A finance corpus.",
-      },
-    ]);
-    setInput("");
-  };
+  const { protectionPercent, protectionNote, positions, brokerCalls } = DASHBOARD_PORTFOLIO;
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
@@ -77,13 +42,11 @@ function Dashboard() {
           <div className="panel p-7">
             <h2 className="text-sm font-semibold">Protection status</h2>
             <div className="mt-5 flex items-baseline gap-3">
-              <span className="font-display text-3xl font-semibold">86%</span>
+              <span className="font-display text-3xl font-semibold">{protectionPercent}%</span>
               <span className="text-xs text-muted-foreground">of portfolio in covered positions</span>
             </div>
-            <Progress value={86} className="mt-4" />
-            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-              Covered positions charge an insurance fee of up to 3% only when they close at a loss.
-            </p>
+            <Progress value={protectionPercent} className="mt-4" />
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{protectionNote}</p>
           </div>
 
           <div className="panel p-7">
@@ -117,7 +80,7 @@ function Dashboard() {
               </Button>
             </div>
             <ul className="mt-5 divide-y divide-border">
-              {calls.map((c) => (
+              {brokerCalls.map((c) => (
                 <li key={c.broker + c.date} className="flex items-center gap-4 py-4 text-sm">
                   <div>
                     <div className="font-medium">{c.broker}</div>
@@ -133,34 +96,17 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="panel flex h-[640px] flex-col p-7">
-          <h2 className="text-sm font-semibold">AI finance agent</h2>
-          <div className="mt-5 flex-1 space-y-5 overflow-y-auto pr-1">
-            {messages.map((m, i) => (
-              <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-                <p
-                  className={
-                    m.role === "user"
-                      ? "max-w-[85%] rounded-lg bg-primary px-4 py-2.5 text-sm text-primary-foreground"
-                      : "max-w-[95%] text-sm leading-relaxed text-muted-foreground"
-                  }
-                >
-                  {m.text}
-                </p>
-              </div>
-            ))}
+        <div className="flex flex-col gap-4">
+        <FinanceAgentProvider>
+          <div className="panel flex min-h-[480px] flex-col bg-[#0B0E14] p-7">
+            <h2 className="text-sm font-semibold">AI finance agent</h2>
+            <FinanceAgentChat />
           </div>
-          <div className="mt-5 flex gap-2 border-t border-border pt-5">
-            <Input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder="Ask about a ticker, a call, or a hedge…"
-            />
-            <Button size="icon" onClick={send} aria-label="Send">
-              <Send className="h-4 w-4" />
-            </Button>
+
+          <div className="panel flex min-h-[340px] flex-col bg-[#0B0E14] p-7">
+            <AIVoiceBroker />
           </div>
+        </FinanceAgentProvider>
         </div>
       </div>
     </div>

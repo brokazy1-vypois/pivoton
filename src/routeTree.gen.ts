@@ -17,6 +17,8 @@ import { Route as LoansRouteImport } from './routes/loans'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ShopRouteImport } from './routes/shop'
+import { Route as ShopHistoryRouteImport } from './routes/shop.history'
+import { Route as ShopTrackOrderIdRouteImport } from './routes/shop.track.$orderId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +60,16 @@ const ShopRoute = ShopRouteImport.update({
   path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShopHistoryRoute = ShopHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopTrackOrderIdRoute = ShopTrackOrderIdRouteImport.update({
+  id: '/track/$orderId',
+  path: '/track/$orderId',
+  getParentRoute: () => ShopRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -67,7 +79,9 @@ export interface FileRoutesByFullPath {
   '/loans': typeof LoansRoute
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
-  '/shop': typeof ShopRoute
+  '/shop': typeof ShopRouteWithChildren
+  '/shop/history': typeof ShopHistoryRoute
+  '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -77,7 +91,9 @@ export interface FileRoutesByTo {
   '/loans': typeof LoansRoute
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
-  '/shop': typeof ShopRoute
+  '/shop': typeof ShopRouteWithChildren
+  '/shop/history': typeof ShopHistoryRoute
+  '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -88,7 +104,9 @@ export interface FileRoutesById {
   '/loans': typeof LoansRoute
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
-  '/shop': typeof ShopRoute
+  '/shop': typeof ShopRouteWithChildren
+  '/shop/history': typeof ShopHistoryRoute
+  '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +119,8 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/shop/history'
+    | '/shop/track/$orderId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +131,8 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/shop/history'
+    | '/shop/track/$orderId'
   id:
     | '__root__'
     | '/'
@@ -121,6 +143,8 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/shop/history'
+    | '/shop/track/$orderId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -131,7 +155,7 @@ export interface RootRouteChildren {
   LoansRoute: typeof LoansRoute
   MarketplaceRoute: typeof MarketplaceRoute
   PricingRoute: typeof PricingRoute
-  ShopRoute: typeof ShopRoute
+  ShopRoute: typeof ShopRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -192,8 +216,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shop/history': {
+      id: '/shop/history'
+      path: '/history'
+      fullPath: '/shop/history'
+      preLoaderRoute: typeof ShopHistoryRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/shop/track/$orderId': {
+      id: '/shop/track/$orderId'
+      path: '/track/$orderId'
+      fullPath: '/shop/track/$orderId'
+      preLoaderRoute: typeof ShopTrackOrderIdRouteImport
+      parentRoute: typeof ShopRoute
+    }
   }
 }
+
+interface ShopRouteChildren {
+  ShopHistoryRoute: typeof ShopHistoryRoute
+  ShopTrackOrderIdRoute: typeof ShopTrackOrderIdRoute
+}
+
+const ShopRouteChildren: ShopRouteChildren = {
+  ShopHistoryRoute: ShopHistoryRoute,
+  ShopTrackOrderIdRoute: ShopTrackOrderIdRoute,
+}
+
+const ShopRouteWithChildren = ShopRoute._addFileChildren(ShopRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -203,8 +253,18 @@ const rootRouteChildren: RootRouteChildren = {
   LoansRoute: LoansRoute,
   MarketplaceRoute: MarketplaceRoute,
   PricingRoute: PricingRoute,
-  ShopRoute: ShopRoute,
+  ShopRoute: ShopRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

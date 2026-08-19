@@ -1,20 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Lock, Phone, TrendingUp, Upload, BadgeCheck } from "lucide-react";
-import { toast } from "sonner";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { ChevronDown, History, Lock, Phone, TrendingUp, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RoomCallHistoryModal } from "@/components/broker-meeting/RoomCallHistoryModal";
+import { BrokerKycProvider } from "@/context/BrokerKycContext";
+import { BrokerProfileKYC } from "@/components/broker-kyc/BrokerProfileKYC";
+import { PrivateRoomFeedModal } from "@/components/private-room/PrivateRoomFeedModal";
+import { countCallSummariesForRoom } from "@/services/call-summaries";
+import { roomIdFromName } from "@/types/call-summary";
+import type { BrokerRoom } from "@/types/meeting";
+
+const BrokerMeetingModal = lazy(() =>
+  import("@/components/broker-meeting/BrokerMeetingModal").then((m) => ({
+    default: m.BrokerMeetingModal,
+  })),
+);
 
 export const Route = createFileRoute("/brokers")({
   head: () => ({
@@ -32,17 +40,10 @@ export const Route = createFileRoute("/brokers")({
       },
     ],
   }),
-  component: Brokers,
+  component: BrokersPage,
 });
 
-const LICENSES = [
-  "Securities Industry Essentials (SIE)",
-  "General Securities Representative Qualification Examination (Series 7)",
-  "Uniform Securities Agent State Law Examination (Series 63)",
-  "Investment Adviser Representative (IAR – Series 65)",
-];
-
-const rooms = [
+const rooms: BrokerRoom[] = [
   {
     broker: "Marisol Vega",
     title: "Senior Equity Strategist",
@@ -75,9 +76,52 @@ const rooms = [
   },
 ];
 
+function BrokersPage() {
+  return (
+    <BrokerKycProvider>
+      <Brokers />
+    </BrokerKycProvider>
+  );
+}
+
 function Brokers() {
-  const [isBroker, setIsBroker] = useState(false);
-  const [license, setLicense] = useState<string>("");
+  const [meetingRoom, setMeetingRoom] = useState<BrokerRoom | null>(null);
+  const [meetingOpen, setMeetingOpen] = useState(false);
+  const [feedRoom, setFeedRoom] = useState<BrokerRoom | null>(null);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [historyRoom, setHistoryRoom] = useState<BrokerRoom | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [savedCallCounts, setSavedCallCounts] = useState<Record<string, number>>({});
+
+  const refreshSavedCallCounts = useCallback(async () => {
+    const entries = await Promise.all(
+      rooms.map(async (r) => {
+        const id = roomIdFromName(r.room);
+        const count = await countCallSummariesForRoom(id);
+        return [id, count] as const;
+      }),
+    );
+    setSavedCallCounts(Object.fromEntries(entries));
+  }, []);
+
+  useEffect(() => {
+    void refreshSavedCallCounts();
+  }, [refreshSavedCallCounts]);
+
+  const launchVideoCall = (room: BrokerRoom) => {
+    setMeetingRoom(room);
+    setMeetingOpen(true);
+  };
+
+  const openSignalFeed = (room: BrokerRoom) => {
+    setFeedRoom(room);
+    setFeedOpen(true);
+  };
+
+  const openCallHistory = (room: BrokerRoom) => {
+    setHistoryRoom(room);
+    setHistoryOpen(true);
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
@@ -95,7 +139,11 @@ function Brokers() {
         </TabsList>
 
         <TabsContent value="rooms" className="mt-8 grid gap-6 lg:grid-cols-3">
-          {rooms.map((r) => (
+          {rooms.map((r) => {
+            const roomKey = roomIdFromName(r.room);
+            const savedCount = savedCallCounts[roomKey] ?? 0;
+
+            return (
             <div key={r.room} className="panel flex flex-col p-7">
               <div className="flex items-center gap-2">
                 <BadgeCheck className="h-4 w-4 text-primary" />
@@ -109,27 +157,27 @@ function Brokers() {
               <h2 className="mt-6 text-lg font-semibold">{r.room}</h2>
               <div className="mt-5 grid grid-cols-3 gap-3 border-y border-border py-4 text-center">
                 <Stat label="Hit rate" value={r.hit} />
-                <Stat label="Calls logged" value={String(r.calls)} />
+                <Stat label="Calls logged" value={String(r.calls + savedCount)} />
                 <Stat label="Members" value={String(r.members)} />
               </div>
 
-              <div className="mt-6 flex items-center justify-between">
-                <span className="font-display text-xl font-semibold">{r.price}</span>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => toast("Live consultancy is a Premium feature")}
-                  >
-                    <Phone className="h-4 w-4" />
-                  </Button>
-                  <Button size="sm" onClick={() => toast("Card checkout coming soon")}>
+              <div className="mt-6 flex items-center justify-between gap-3">
+                <span className="shrink-0 font-display text-xl font-semibold">{r.price}</span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <RoomCallTrigger
+                    brokerName={r.broker}
+                    savedCount={savedCount}
+                    onViewHistory={() => openCallHistory(r)}
+                    onStartCall={() => launchVideoCall(r)}
+                  />
+                  <Button size="sm" className="whitespace-nowrap" onClick={() => openSignalFeed(r)}>
                     <Lock className="mr-1.5 h-3.5 w-3.5" /> Join room
                   </Button>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
 
           <div className="panel col-span-full flex items-center gap-3 p-6 text-sm text-muted-foreground">
             <TrendingUp className="h-4 w-4 shrink-0 text-primary" />
@@ -139,72 +187,29 @@ function Brokers() {
         </TabsContent>
 
         <TabsContent value="profile" className="mt-8">
-          <div className="panel max-w-2xl space-y-6 p-8">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="name">Display name</Label>
-                <Input id="name" placeholder="Marisol Vega" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="title">Job title</Label>
-                <Input id="title" placeholder="Senior Equity Strategist" />
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-lg border border-border p-4">
-              <Checkbox
-                id="is-broker"
-                checked={isBroker}
-                onCheckedChange={(v) => setIsBroker(v === true)}
-              />
-              <div>
-                <Label htmlFor="is-broker" className="cursor-pointer">
-                  I am a registered stock broker
-                </Label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Ticking this publishes your job title and verified license on your profile.
-                </p>
-              </div>
-            </div>
-
-            {isBroker && (
-              <div className="space-y-4 border-l-2 border-primary/50 pl-5">
-                <div className="space-y-2">
-                  <Label>License type for KYC verification</Label>
-                  <Select value={license} onValueChange={setLicense}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select your license" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {LICENSES.map((l) => (
-                        <SelectItem key={l} value={l}>
-                          {l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="license-file">Upload license document</Label>
-                  <label
-                    htmlFor="license-file"
-                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground hover:border-primary/60"
-                  >
-                    <Upload className="h-4 w-4" />
-                    PDF, JPG or PNG — reviewed by the Pivoton compliance team
-                  </label>
-                  <Input id="license-file" type="file" className="hidden" />
-                </div>
-              </div>
-            )}
-
-            <Button onClick={() => toast("Profile saved", { description: "KYC review takes 1–2 business days." })}>
-              Save profile
-            </Button>
-          </div>
+          <BrokerProfileKYC />
         </TabsContent>
       </Tabs>
+
+      <Suspense fallback={null}>
+        <BrokerMeetingModal
+          room={meetingRoom}
+          open={meetingOpen}
+          onOpenChange={setMeetingOpen}
+          onSummarySaved={() => void refreshSavedCallCounts()}
+        />
+      </Suspense>
+
+      <RoomCallHistoryModal
+        room={historyRoom}
+        open={historyOpen}
+        onOpenChange={(open) => {
+          setHistoryOpen(open);
+          if (!open) void refreshSavedCallCounts();
+        }}
+      />
+
+      <PrivateRoomFeedModal room={feedRoom} open={feedOpen} onOpenChange={setFeedOpen} />
     </div>
   );
 }
@@ -215,5 +220,60 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="font-display text-base font-semibold text-primary">{value}</div>
       <div className="mt-0.5 text-[11px] text-muted-foreground">{label}</div>
     </div>
+  );
+}
+
+function RoomCallTrigger({
+  brokerName,
+  savedCount,
+  onViewHistory,
+  onStartCall,
+}: {
+  brokerName: string;
+  savedCount: number;
+  onViewHistory: () => void;
+  onStartCall: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="sm"
+          variant="outline"
+          className="relative h-9 gap-0.5 border-border bg-[#121824] px-2.5 hover:bg-secondary"
+          aria-label={`Call history and video options for ${brokerName}`}
+        >
+          <Phone className="h-4 w-4" />
+          <ChevronDown className="h-3 w-3 text-muted-foreground" />
+          {savedCount > 0 && (
+            <span
+              className="absolute -bottom-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-[#0B0E14]"
+              aria-label={`${savedCount} saved call notes`}
+            >
+              {savedCount > 99 ? "99+" : savedCount}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52 border-border bg-[#121824]">
+        <DropdownMenuItem
+          className="cursor-pointer focus:bg-secondary"
+          onClick={onViewHistory}
+        >
+          <History className="mr-2 h-4 w-4 text-primary" />
+          Call history
+          {savedCount > 0 && (
+            <span className="ml-auto text-xs text-emerald-400">{savedCount}</span>
+          )}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="cursor-pointer focus:bg-secondary"
+          onClick={onStartCall}
+        >
+          <Phone className="mr-2 h-4 w-4" />
+          Start video call
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

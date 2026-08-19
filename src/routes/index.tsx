@@ -8,7 +8,7 @@ import {
   Wallet,
   ArrowRight,
 } from "lucide-react";
-import heroImage from "@/assets/hero-market.jpg";
+import { HeroRobotAvatar } from "@/components/site/HeroRobotAvatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -75,9 +75,9 @@ const stats = [
 function Home() {
   return (
     <>
-      <section className="hero-glow relative overflow-hidden border-b border-border/70">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 lg:grid-cols-[1.05fr_1fr] lg:py-28">
-          <div>
+      <section className="hero-glow relative overflow-visible border-b border-border/70">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 overflow-visible px-5 py-20 lg:grid-cols-[1.05fr_1fr] lg:py-28">
+          <div className="relative z-10">
             <Badge variant="outline" className="border-primary/40 text-primary">
               Capital protection, not promises
             </Badge>
@@ -102,14 +102,8 @@ function Home() {
             </div>
           </div>
 
-          <div className="panel overflow-hidden p-2">
-            <img
-              src={heroImage}
-              alt="Emerald and gold candlestick chart forming a protective shield"
-              width={1600}
-              height={1104}
-              className="w-full rounded-lg object-cover"
-            />
+          <div className="relative z-[1] flex items-center justify-end overflow-visible lg:pr-0 xl:-mr-6">
+            <HeroRobotAvatar />
           </div>
         </div>
       </section>

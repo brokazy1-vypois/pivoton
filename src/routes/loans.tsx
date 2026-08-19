@@ -1,9 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { IdCard, ScanFace, FileText, Check } from "lucide-react";
+import { useRef, useState } from "react";
+import { IdCard, ScanFace, FileText, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/context/AuthContext";
+import { useUserBalance } from "@/context/UserBalanceContext";
+import { extractMonthlySalaryFromContract } from "@/lib/salary-extraction";
+import { applySalaryVerification } from "@/services/user-balances";
+import { formatUsd } from "@/lib/pivoton-erp";
 
 export const Route = createFileRoute("/loans")({
   head: () => ({
@@ -24,20 +30,68 @@ export const Route = createFileRoute("/loans")({
   component: Loans,
 });
 
-const steps = [
-  { icon: IdCard, title: "Government ID", note: "Front and back, unexpired", done: true },
-  { icon: ScanFace, title: "Face scan", note: "Liveness check against your ID", done: true },
-  { icon: FileText, title: "Labor contract", note: "Confirms employment and salary", done: false },
-];
-
-const allocation = [
-  { label: "Under investment in Pivoton", amount: 2100, tone: "bg-primary" },
-  { label: "Spent via POS / partners", amount: 640, tone: "bg-gold" },
-  { label: "Available", amount: 460, tone: "bg-secondary" },
-];
-
 function Loans() {
-  const total = allocation.reduce((s, a) => s + a.amount, 0);
+  const { user, openAuthModal } = useAuth();
+  const { balance, refreshBalance } = useUserBalance();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const laborVerified = balance?.labor_contract_verified ?? false;
+  const disbursed = balance?.disbursed_loan_balance ?? 0;
+  const spent = balance?.spent_via_pos ?? 0;
+  const invested = balance?.under_investment ?? 0;
+  const available = balance?.available_balance ?? 0;
+  const total = disbursed || spent + invested + available;
+
+  const allocation = [
+    { label: "Under investment in Pivoton", amount: invested, tone: "bg-primary" },
+    { label: "Spent via POS / partners", amount: spent, tone: "bg-gold" },
+    { label: "Available", amount: available, tone: "bg-secondary" },
+  ].filter((a) => total > 0 || a.amount > 0);
+
+  const steps = [
+    { icon: IdCard, title: "Government ID", note: "Front and back, unexpired", done: true },
+    { icon: ScanFace, title: "Face scan", note: "Liveness check against your ID", done: true },
+    {
+      icon: FileText,
+      title: "Labor contract",
+      note: "Confirms employment and salary",
+      done: laborVerified,
+    },
+  ];
+
+  const handleUploadClick = () => {
+    if (!user) {
+      openAuthModal("Sign in to upload your labor contract");
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !user) return;
+
+    setUploading(true);
+    try {
+      toast.message("Analyzing labor contract…", {
+        description: "Gemini AI is extracting your monthly salary.",
+      });
+
+      const monthlySalary = await extractMonthlySalaryFromContract(file);
+      await applySalaryVerification(user.id, monthlySalary);
+      await refreshBalance();
+
+      toast.success("Labor contract verified", {
+        description: `Disbursed loan set to ${formatUsd(monthlySalary)} based on extracted salary.`,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Salary extraction failed");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-16">
@@ -55,7 +109,9 @@ function Loans() {
               <div key={s.title} className="flex items-start gap-4">
                 <span
                   className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg border ${
-                    s.done ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground"
+                    s.done
+                      ? "border-primary/50 bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground"
                   }`}
                 >
                   {s.done ? <Check className="h-4 w-4" /> : <s.icon className="h-4 w-4" />}
@@ -65,15 +121,29 @@ function Loans() {
                   <p className="text-xs text-muted-foreground">{s.note}</p>
                 </div>
                 {s.done && (
-                  <Badge variant="secondary" className="ml-auto">
+                  <Badge variant="secondary" className="ml-auto border-primary/30 text-primary">
                     Verified
                   </Badge>
                 )}
               </div>
             ))}
           </div>
-          <Button className="mt-8 w-full" onClick={() => toast("Document upload coming soon")}>
-            Upload labor contract
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf,image/*"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+          <Button className="mt-8 w-full" onClick={handleUploadClick} disabled={uploading}>
+            {uploading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Extracting salary…
+              </>
+            ) : (
+              "Upload labor contract"
+            )}
           </Button>
         </div>
 
@@ -81,29 +151,37 @@ function Loans() {
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-semibold">Disbursed loan</h2>
             <span className="font-display text-2xl font-semibold text-primary">
-              ${total.toLocaleString()}
+              {formatUsd(disbursed || total)}
             </span>
           </div>
 
-          <div className="mt-7 flex h-2.5 overflow-hidden rounded-full">
-            {allocation.map((a) => (
-              <span
-                key={a.label}
-                className={a.tone}
-                style={{ width: `${(a.amount / total) * 100}%` }}
-              />
-            ))}
-          </div>
+          {total > 0 ? (
+            <>
+              <div className="mt-7 flex h-2.5 overflow-hidden rounded-full">
+                {allocation.map((a) => (
+                  <span
+                    key={a.label}
+                    className={a.tone}
+                    style={{ width: `${(a.amount / total) * 100}%` }}
+                  />
+                ))}
+              </div>
 
-          <ul className="mt-7 space-y-4">
-            {allocation.map((a) => (
-              <li key={a.label} className="flex items-center gap-3 text-sm">
-                <span className={`h-2 w-2 rounded-full ${a.tone}`} />
-                <span className="text-muted-foreground">{a.label}</span>
-                <span className="ml-auto font-medium">${a.amount.toLocaleString()}</span>
-              </li>
-            ))}
-          </ul>
+              <ul className="mt-7 space-y-4">
+                {allocation.map((a) => (
+                  <li key={a.label} className="flex items-center gap-3 text-sm">
+                    <span className={`h-2 w-2 rounded-full ${a.tone}`} />
+                    <span className="text-muted-foreground">{a.label}</span>
+                    <span className="ml-auto font-medium">{formatUsd(a.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-7 text-sm text-muted-foreground">
+              Upload your labor contract to disburse a salary-backed credit line.
+            </p>
+          )}
 
           <div className="mt-8 space-y-2 border-t border-border pt-6">
             <div className="flex justify-between text-xs text-muted-foreground">
