@@ -1,4 +1,4 @@
-import { fetchErpInventoryServer } from "@/lib/erp-inventory.server";
+import { getConfiguredErpApiKey, resolveErpApiKey } from "@/lib/erp-env";
 import {
   fetchErpOrderHistoryServer,
   fetchErpOrderTrackingServer,
@@ -13,6 +13,7 @@ import type {
   PlaceOrderResponse,
   ShopOrder,
 } from "@/types/erp";
+import { fetchErpInventoryServer } from "@/lib/erp-inventory.server";
 
 export class ErpApiError extends Error {
   constructor(
@@ -25,7 +26,11 @@ export class ErpApiError extends Error {
 }
 
 export function getErpApiKey(): string {
-  return import.meta.env.VITE_PIVOTON_ERP_API_KEY?.trim() ?? "";
+  return resolveErpApiKey();
+}
+
+export function isErpApiKeyConfigured(): boolean {
+  return Boolean(getConfiguredErpApiKey());
 }
 
 export async function fetchErpInventory(): Promise<ErpInventoryResult> {

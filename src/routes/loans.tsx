@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { IdCard, ScanFace, FileText, Check, Loader2 } from "lucide-react";
+import { IdCard, ScanFace, FileText, Check, Loader2, Lock, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -9,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useUserBalance } from "@/context/UserBalanceContext";
 import { extractMonthlySalaryFromContract } from "@/lib/salary-extraction";
 import { applySalaryVerification } from "@/services/user-balances";
+import { listInvestmentHoldings } from "@/services/investment-holdings";
 import { formatUsd } from "@/lib/pivoton-erp";
 
 export const Route = createFileRoute("/loans")({
@@ -35,6 +37,12 @@ function Loans() {
   const { balance, refreshBalance } = useUserBalance();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+
+  const holdingsQuery = useQuery({
+    queryKey: ["investment-holdings", user?.id],
+    queryFn: () => listInvestmentHoldings(user!.id),
+    enabled: Boolean(user?.id),
+  });
 
   const laborVerified = balance?.labor_contract_verified ?? false;
   const disbursed = balance?.disbursed_loan_balance ?? 0;
@@ -190,6 +198,53 @@ function Loans() {
             </div>
             <Progress value={60} />
           </div>
+
+          {(holdingsQuery.data?.length ?? 0) > 0 && (
+            <div className="mt-8 space-y-3 border-t border-border pt-6">
+              <h3 className="text-sm font-semibold">Active holdings</h3>
+              <ul className="space-y-3">
+                {holdingsQuery.data?.map((holding) => (
+                  <li
+                    key={holding.id}
+                    className="flex items-start gap-3 rounded-lg border border-border/60 bg-surface-2/30 p-3 text-sm"
+                  >
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#00E599]" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{holding.rumorSector}</span>
+                        <Badge variant="secondary" className="gap-1 font-mono text-[10px]">
+                          {holding.rumorId}
+                        </Badge>
+                        <Badge variant="secondary" className="gap-1">
+                          <EyeOff className="h-3 w-3" />
+                          Ticker hidden
+                        </Badge>
+                        <Badge className="border-[#00E599]/40 bg-[#00E599]/10 text-[#00E599] hover:bg-[#00E599]/10">
+                          Locked
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {formatUsd(holding.totalAmount)} reserved · funds frozen until position opens
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {holding.allocations
+                          .map((allocation) => `${allocation.gatewayName}: ${formatUsd(allocation.amount)}`)
+                          .join(" · ")}
+                      </p>
+                      {holding.routedVenues && holding.routedVenues.length > 0 && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Routed: {holding.routedVenues.slice(0, 4).join(" · ")}
+                          {holding.routedVenues.length > 4
+                            ? ` · +${holding.routedVenues.length - 4} venues`
+                            : ""}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <Button
             variant="secondary"

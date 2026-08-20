@@ -7,16 +7,17 @@ import type {
   ShopOrder,
 } from "@/types/erp";
 
+import { getErpBaseUrl, resolveErpApiKey } from "@/lib/erp-env";
+
 const ERP_ORIGIN = "https://pivoton-sync-flow.lovable.app";
-const DEFAULT_BASE_URL = `${ERP_ORIGIN}/api/v1/erp`;
 const REQUEST_TIMEOUT_MS = 12_000;
 
 function getBaseUrl(): string {
-  return import.meta.env.VITE_PIVOTON_ERP_BASE_URL?.trim() || DEFAULT_BASE_URL;
+  return getErpBaseUrl();
 }
 
 function getApiKey(): string {
-  return import.meta.env.VITE_PIVOTON_ERP_API_KEY?.trim() ?? "";
+  return resolveErpApiKey();
 }
 
 function getOrigin(): string {

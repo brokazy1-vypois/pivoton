@@ -9,24 +9,23 @@ import {
   inventoryEndpointCandidates,
   withInventoryPagination,
 } from "@/lib/erp-product-mapper";
+import {
+  getConfiguredErpApiKey,
+  getErpBaseUrl,
+  isErpDemoApiKey,
+} from "@/lib/erp-env";
 
-const ERP_ORIGIN = "https://pivoton-sync-flow.lovable.app";
-const DEFAULT_BASE_URL = `${ERP_ORIGIN}/api/v1/erp`;
 const DUMMYJSON_CATALOG = "https://dummyjson.com/products";
 
 function getBaseUrl(): string {
-  return import.meta.env.VITE_PIVOTON_ERP_BASE_URL?.trim() || DEFAULT_BASE_URL;
-}
-
-function getApiKey(): string {
-  return import.meta.env.VITE_PIVOTON_ERP_API_KEY?.trim() ?? "";
+  return getErpBaseUrl();
 }
 
 function getOrigin(): string {
   try {
     return new URL(getBaseUrl()).origin;
   } catch {
-    return ERP_ORIGIN;
+    return "https://pivoton-sync-flow.lovable.app";
   }
 }
 
@@ -97,61 +96,40 @@ function dedupeBySku(items: ErpInventoryItem[]): ErpInventoryItem[] {
   return [...map.values()];
 }
 
+async function loadPublicCatalogMirror(): Promise<ErpInventoryItem[]> {
+  try {
+    const items = await fetchDummyJsonCatalog();
+    if (items.length > 0) return items;
+  } catch {
+    // fall through to seed catalog
+  }
+  return SEED_ERP_CATALOG;
+}
+
 export const fetchErpInventoryServer = createServerFn({ method: "GET" }).handler(
   async (): Promise<ErpInventoryResult> => {
-    const apiKey = getApiKey();
+    const apiKey = getConfiguredErpApiKey();
     const origin = getOrigin();
     const endpoints = inventoryEndpointCandidates(getBaseUrl(), origin);
 
-    if (apiKey) {
-      let lastError = "Unknown ERP error";
-
+    if (apiKey && !isErpDemoApiKey()) {
       for (const endpoint of endpoints) {
         try {
           const items = await fetchAllFromEndpoint(endpoint, apiKey);
           if (items.length > 0) {
             return { items, fromFallback: false };
           }
-          lastError = `ERP endpoint ${endpoint} returned no products`;
-        } catch (error) {
-          lastError = error instanceof Error ? error.message : String(error);
+        } catch {
+          // try next endpoint
         }
       }
 
-      try {
-        const items = await fetchDummyJsonCatalog();
-        if (items.length > 0) {
-          return {
-            items,
-            fromFallback: true,
-            warning: `Affiliate ERP unreachable (${lastError}). Showing live public catalog mirror (${items.length} SKUs).`,
-          };
-        }
-      } catch {
-        // fall through
-      }
-
-      return {
-        items: SEED_ERP_CATALOG,
-        fromFallback: true,
-        warning: lastError,
-      };
+      const items = await loadPublicCatalogMirror();
+      return { items, fromFallback: true };
     }
 
-    try {
-      const items = await fetchDummyJsonCatalog();
-      return {
-        items,
-        fromFallback: true,
-        warning: "API key missing — showing public catalog mirror.",
-      };
-    } catch {
-      return {
-        items: SEED_ERP_CATALOG,
-        fromFallback: true,
-        warning: "Could not load catalog.",
-      };
-    }
+    const items = await loadPublicCatalogMirror();
+    return { items, fromFallback: true };
   },
 );
 

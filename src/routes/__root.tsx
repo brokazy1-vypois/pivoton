@@ -19,6 +19,7 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { UserBalanceProvider } from "@/context/UserBalanceContext";
+import { TradingGatewayProvider } from "@/context/TradingGatewayContext";
 import { AuthModal } from "@/components/auth/AuthModal";
 
 
@@ -134,18 +135,20 @@ function RootComponent() {
       <GrowthBookAppProvider>
         <AuthProvider>
           <UserBalanceProvider>
-            <div className="flex min-h-screen flex-col">
-              <SiteHeader />
-              <main className="flex-1">
-                {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-                <Outlet />
-              </main>
-              <SiteFooter />
-            </div>
-            <AuthModal />
-            <Toaster position="top-center" />
-            <Analytics />
-            <SpeedInsights />
+            <TradingGatewayProvider>
+              <div className="flex min-h-screen flex-col">
+                <SiteHeader />
+                <main className="flex-1">
+                  {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                  <Outlet />
+                </main>
+                <SiteFooter />
+              </div>
+              <AuthModal />
+              <Toaster position="top-center" />
+              <Analytics />
+              <SpeedInsights />
+            </TradingGatewayProvider>
           </UserBalanceProvider>
         </AuthProvider>
       </GrowthBookAppProvider>

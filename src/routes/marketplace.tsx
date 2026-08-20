@@ -1,15 +1,47 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { EyeOff, ShieldCheck, Wallet, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeepAnalysisModal } from "@/components/marketplace/DeepAnalysisModal";
+import { GatewayRequiredModal } from "@/components/marketplace/GatewayRequiredModal";
+import { ReserveFundsModal } from "@/components/marketplace/ReserveFundsModal";
+import { TradingGatewaysPanel } from "@/components/gateways/TradingGatewaysPanel";
+import { useAuth } from "@/context/AuthContext";
+import { useTradingGateways } from "@/context/TradingGatewayContext";
+import { useUserBalance } from "@/context/UserBalanceContext";
 import { MARKETPLACE_RUMORS } from "@/data/marketplace-rumors";
+import { formatUsd } from "@/lib/pivoton-erp";
+import { formatAnonymizedReserveLabel } from "@/lib/anonymized-opportunity";
+import { addInvestmentHolding } from "@/services/investment-holdings";
+import {
+  executeMarketplaceReserve,
+  verifyAlpacaForReserve,
+} from "@/services/alpaca-gateway";
+import { getPrimaryAlpacaOAuthToken } from "@/services/alpaca-oauth-tokens";
+import { reserveForInvestment } from "@/services/user-balances";
 import type { MarketplaceRumor } from "@/types/market-analysis";
+import type { GatewayAllocation } from "@/types/trading-gateway";
+
+type MarketplaceTab = "deals" | "gateways";
+
+type MarketplaceSearch = {
+  tab: MarketplaceTab;
+  oauth?: "success";
+  gateway?: string;
+};
 
 export const Route = createFileRoute("/marketplace")({
+  validateSearch: (search: Record<string, unknown>): MarketplaceSearch => {
+    const tab = search.tab === "gateways" ? "gateways" : "deals";
+    const oauth = search.oauth === "success" ? "success" : undefined;
+    const gateway = typeof search.gateway === "string" ? search.gateway : undefined;
+    return { tab, oauth, gateway };
+  },
   head: () => ({
     meta: [
       { title: "Safe Investment Marketplace — Pivoton Guaranteed Trades" },
@@ -29,13 +61,81 @@ export const Route = createFileRoute("/marketplace")({
 });
 
 function Marketplace() {
+  const navigate = useNavigate();
+  const { tab, oauth, gateway } = Route.useSearch();
+  const [activeTab, setActiveTab] = useState<MarketplaceTab>(tab);
+  const { user, openAuthModal } = useAuth();
+  const { connectedGatewayIds, userConnectedGateways } = useTradingGateways();
+  const { balance, refreshBalance } = useUserBalance();
+  const queryClient = useQueryClient();
   const [selectedRumor, setSelectedRumor] = useState<MarketplaceRumor | null>(null);
   const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [reserveRumor, setReserveRumor] = useState<MarketplaceRumor | null>(null);
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [gatewayRequiredOpen, setGatewayRequiredOpen] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(tab);
+  }, [tab]);
 
   const openAnalysis = (rumor: MarketplaceRumor) => {
     setSelectedRumor(rumor);
     setAnalysisOpen(true);
   };
+
+  const handleFundAndReserve = useCallback(
+    (rumor: MarketplaceRumor) => {
+      if (!user) {
+        openAuthModal("Sign in to fund and reserve this opportunity");
+        return;
+      }
+
+      if (userConnectedGateways.length === 0) {
+        setGatewayRequiredOpen(true);
+        return;
+      }
+
+      setReserveRumor(rumor);
+      setReserveOpen(true);
+    },
+    [openAuthModal, user, userConnectedGateways.length],
+  );
+
+  const handleConfirmReserve = useCallback(
+    async (input: { totalAmount: number; allocations: GatewayAllocation[] }) => {
+      if (!user || !reserveRumor) return;
+
+      const oauthToken = getPrimaryAlpacaOAuthToken(user.id, connectedGatewayIds);
+
+      await verifyAlpacaForReserve(oauthToken?.accessToken);
+      const execution = await executeMarketplaceReserve({
+        rumorId: reserveRumor.id,
+        allocations: input.allocations,
+        timeInForce: "day",
+        oauthAccessToken: oauthToken?.accessToken,
+      });
+
+      await reserveForInvestment(user.id, input.totalAmount);
+      await addInvestmentHolding(user.id, {
+        id: crypto.randomUUID(),
+        rumorId: reserveRumor.id,
+        rumorSector: reserveRumor.sector,
+        totalAmount: input.totalAmount,
+        allocations: input.allocations,
+        status: "locked",
+        createdAt: new Date().toISOString(),
+        alpacaOrderIds: execution.orderIds,
+        routedVenues: execution.routedVenues,
+      });
+      await refreshBalance();
+      await queryClient.invalidateQueries({ queryKey: ["investment-holdings", user.id] });
+
+      toast.success("Funds reserved and locked", {
+        description: `${formatUsd(input.totalAmount)} reserved for ${formatAnonymizedReserveLabel(reserveRumor)} · routed via ${execution.routedVenues.slice(0, 3).join(", ")}${execution.routedVenues.length > 3 ? "…" : ""}.`,
+      });
+    },
+    [connectedGatewayIds, queryClient, refreshBalance, reserveRumor, user],
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
@@ -49,7 +149,32 @@ function Marketplace() {
         hidden — you see the trade graph and index exposure until the position opens.
       </p>
 
-      <div className="panel mt-8 flex gap-4 p-6">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          const nextTab = value as MarketplaceTab;
+          setActiveTab(nextTab);
+          navigate({ to: "/marketplace", search: { tab: nextTab }, replace: true });
+        }}
+        className="mt-10"
+      >
+        <TabsList className="inline-flex h-auto rounded-full border border-slate-800 bg-[#0F172A] p-1">
+          <TabsTrigger
+            value="deals"
+            className="rounded-full px-4 py-2 text-sm text-slate-400 transition-colors hover:text-slate-200 data-[state=active]:bg-[#1E293B] data-[state=active]:text-white data-[state=active]:shadow-none"
+          >
+            Safe Deals
+          </TabsTrigger>
+          <TabsTrigger
+            value="gateways"
+            className="rounded-full px-4 py-2 text-sm text-slate-400 transition-colors hover:text-slate-200 data-[state=active]:bg-[#1E293B] data-[state=active]:text-white data-[state=active]:shadow-none"
+          >
+            Trading Gateways
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="deals" className="mt-8">
+      <div className="panel flex gap-4 p-6">
         <AlertTriangle className="h-5 w-5 shrink-0 text-gold" />
         <p className="text-sm leading-relaxed text-muted-foreground">
           <span className="font-medium text-foreground">Insurance fee terms.</span> Guaranteed
@@ -115,9 +240,7 @@ function Marketplace() {
                 className="flex-1"
                 onClick={(e) => {
                   e.stopPropagation();
-                  toast("Card funding coming soon", {
-                    description: "Wallet deposits will accept credit and debit cards.",
-                  });
+                  handleFundAndReserve(r);
                 }}
               >
                 <Wallet className="mr-1.5 h-4 w-4" /> Fund & reserve
@@ -132,6 +255,12 @@ function Marketplace() {
         Deposits sit in your Pivoton wallet until the position opens. Unfilled reservations are
         released back in full.
       </div>
+        </TabsContent>
+
+        <TabsContent value="gateways" className="mt-8">
+          <TradingGatewaysPanel oauthStatus={oauth} oauthGatewayId={gateway} />
+        </TabsContent>
+      </Tabs>
 
       <DeepAnalysisModal
         rumor={selectedRumor}
@@ -140,6 +269,20 @@ function Marketplace() {
           setAnalysisOpen(open);
           if (!open) setSelectedRumor(null);
         }}
+      />
+
+      <GatewayRequiredModal open={gatewayRequiredOpen} onOpenChange={setGatewayRequiredOpen} />
+
+      <ReserveFundsModal
+        rumor={reserveRumor}
+        open={reserveOpen}
+        onOpenChange={(open) => {
+          setReserveOpen(open);
+          if (!open) setReserveRumor(null);
+        }}
+        connectedGatewayIds={connectedGatewayIds}
+        availableBalance={balance?.available_balance ?? 0}
+        onConfirm={handleConfirmReserve}
       />
     </div>
   );

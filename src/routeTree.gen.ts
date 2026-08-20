@@ -17,8 +17,10 @@ import { Route as LoansRouteImport } from './routes/loans'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ShopRouteImport } from './routes/shop'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as ShopHistoryRouteImport } from './routes/shop.history'
 import { Route as ShopTrackOrderIdRouteImport } from './routes/shop.track.$orderId'
+import { Route as ApiAuthAlpacaCallbackRouteImport } from './routes/api.auth.alpaca.callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -60,6 +62,11 @@ const ShopRoute = ShopRouteImport.update({
   path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/auth/reset-password',
+  path: '/auth/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopHistoryRoute = ShopHistoryRouteImport.update({
   id: '/history',
   path: '/history',
@@ -69,6 +76,11 @@ const ShopTrackOrderIdRoute = ShopTrackOrderIdRouteImport.update({
   id: '/track/$orderId',
   path: '/track/$orderId',
   getParentRoute: () => ShopRoute,
+} as any)
+const ApiAuthAlpacaCallbackRoute = ApiAuthAlpacaCallbackRouteImport.update({
+  id: '/api/auth/alpaca/callback',
+  path: '/api/auth/alpaca/callback',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -80,8 +92,10 @@ export interface FileRoutesByFullPath {
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
   '/shop': typeof ShopRouteWithChildren
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/shop/history': typeof ShopHistoryRoute
   '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
+  '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -92,8 +106,10 @@ export interface FileRoutesByTo {
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
   '/shop': typeof ShopRouteWithChildren
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/shop/history': typeof ShopHistoryRoute
   '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
+  '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,8 +121,10 @@ export interface FileRoutesById {
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
   '/shop': typeof ShopRouteWithChildren
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/shop/history': typeof ShopHistoryRoute
   '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
+  '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -119,8 +137,10 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/auth/reset-password'
     | '/shop/history'
     | '/shop/track/$orderId'
+    | '/api/auth/alpaca/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -131,8 +151,10 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/auth/reset-password'
     | '/shop/history'
     | '/shop/track/$orderId'
+    | '/api/auth/alpaca/callback'
   id:
     | '__root__'
     | '/'
@@ -143,8 +165,10 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/auth/reset-password'
     | '/shop/history'
     | '/shop/track/$orderId'
+    | '/api/auth/alpaca/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -156,6 +180,8 @@ export interface RootRouteChildren {
   MarketplaceRoute: typeof MarketplaceRoute
   PricingRoute: typeof PricingRoute
   ShopRoute: typeof ShopRouteWithChildren
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  ApiAuthAlpacaCallbackRoute: typeof ApiAuthAlpacaCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -216,6 +242,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/auth/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shop/history': {
       id: '/shop/history'
       path: '/history'
@@ -229,6 +262,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/shop/track/$orderId'
       preLoaderRoute: typeof ShopTrackOrderIdRouteImport
       parentRoute: typeof ShopRoute
+    }
+    '/api/auth/alpaca/callback': {
+      id: '/api/auth/alpaca/callback'
+      path: '/api/auth/alpaca/callback'
+      fullPath: '/api/auth/alpaca/callback'
+      preLoaderRoute: typeof ApiAuthAlpacaCallbackRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -254,6 +294,8 @@ const rootRouteChildren: RootRouteChildren = {
   MarketplaceRoute: MarketplaceRoute,
   PricingRoute: PricingRoute,
   ShopRoute: ShopRouteWithChildren,
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
+  ApiAuthAlpacaCallbackRoute: ApiAuthAlpacaCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

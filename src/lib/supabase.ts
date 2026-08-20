@@ -1,20 +1,24 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  getSupabaseAnonKey,
+  getSupabaseUrl,
+  isSupabaseEnvConfigured,
+} from "@/lib/supabase-env";
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-export const isSupabaseConfigured = Boolean(url && anonKey);
+export const isSupabaseConfigured = isSupabaseEnvConfigured();
 
 let client: SupabaseClient | null = null;
 
 export function getSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
   if (!client) {
-    client = createClient(url!, anonKey!, {
+    client = createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        storage: typeof window !== "undefined" ? window.localStorage : undefined,
+        storageKey: "pivoton-supabase-auth",
       },
     });
   }

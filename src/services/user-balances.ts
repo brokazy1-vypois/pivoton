@@ -147,3 +147,49 @@ export async function refundPurchase(userId: string, amount: number): Promise<Us
     }),
   });
 }
+
+export async function reserveForInvestment(
+  userId: string,
+  amount: number,
+): Promise<UserBalance> {
+  const current = await getUserBalance(userId);
+  if (current.available_balance < amount) {
+    throw new Error("Insufficient available balance for this reservation.");
+  }
+
+  const under_investment = Math.round((current.under_investment + amount) * 100) / 100;
+
+  return upsertUserBalance({
+    ...current,
+    under_investment,
+    available_balance: computeAvailableBalance({
+      disbursed_loan_balance: current.disbursed_loan_balance,
+      spent_via_pos: current.spent_via_pos,
+      under_investment,
+    }),
+  });
+}
+
+/** Return frozen reserve funds to available balance when a gateway is disconnected. */
+export async function releaseReserveForInvestment(
+  userId: string,
+  amount: number,
+): Promise<UserBalance> {
+  if (amount <= 0) return getUserBalance(userId);
+
+  const current = await getUserBalance(userId);
+  const under_investment = Math.max(
+    0,
+    Math.round((current.under_investment - amount) * 100) / 100,
+  );
+
+  return upsertUserBalance({
+    ...current,
+    under_investment,
+    available_balance: computeAvailableBalance({
+      disbursed_loan_balance: current.disbursed_loan_balance,
+      spent_via_pos: current.spent_via_pos,
+      under_investment,
+    }),
+  });
+}

@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { getPasswordResetRedirectUrl } from "@/lib/auth-reset";
 import { DEMO_ACCOUNTS, type AppUser, type DemoAccount, type SubscriptionStatus } from "@/types/hope-post";
 
 const LOCAL_SESSION_KEY = "pivoton-auth-session";
@@ -102,6 +103,8 @@ interface AuthContextValue {
   closeAuthModal: () => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
   demoLogin: (account: DemoAccount) => Promise<void>;
   signOut: () => Promise<void>;
   upgradeToPremium: () => void;
@@ -164,7 +167,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       const supabase = getSupabase();
       if (!supabase) {
-        throw new Error("Auth unavailable — use demo login");
+        throw new Error(
+          "Authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your deployment environment.",
+        );
       }
 
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -182,16 +187,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string, fullName: string) => {
       const supabase = getSupabase();
       if (!supabase) {
-        const demoUser: AppUser = {
-          id: `local-${Date.now()}`,
-          email,
-          fullName,
-          avatar: initials(fullName),
-        };
-        saveLocalSession(demoUser);
-        setUser(withSubscription(demoUser));
-        closeAuthModal();
-        return;
+        throw new Error(
+          "Authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your deployment environment.",
+        );
       }
 
       const { data, error } = await supabase.auth.signUp({
@@ -221,6 +219,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [closeAuthModal],
   );
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        "Authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your deployment environment.",
+      );
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: getPasswordResetRedirectUrl(),
+    });
+    if (error) throw error;
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      throw new Error(
+        "Authentication is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your deployment environment.",
+      );
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+  }, []);
 
   const demoLogin = useCallback(
     async (account: DemoAccount) => {
@@ -300,6 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closeAuthModal,
       signIn,
       signUp,
+      requestPasswordReset,
+      updatePassword,
       demoLogin,
       signOut,
       upgradeToPremium,
@@ -314,6 +340,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closeAuthModal,
       signIn,
       signUp,
+      requestPasswordReset,
+      updatePassword,
       demoLogin,
       signOut,
       upgradeToPremium,

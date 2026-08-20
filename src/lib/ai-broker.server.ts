@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildPortfolioContext } from "@/data/dashboard-portfolio";
 import { getGeminiApiKey, getServerEnv, getTwelveDataApiKey } from "@/lib/server-env";
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase-env";
 
 const TWELVE_DATA_BASE = "https://api.twelvedata.com";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -118,8 +119,8 @@ function toNumber(value: unknown): number | undefined {
 }
 
 function getServerSupabase(): SupabaseClient | null {
-  const url = getServerEnv("SUPABASE_URL", "VITE_SUPABASE_URL");
-  const key = getServerEnv("SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY");
+  const url = getSupabaseUrl();
+  const key = getSupabaseAnonKey();
   if (!url || !key) return null;
   return createClient(url, key);
 }

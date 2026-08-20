@@ -1,7 +1,7 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ExternalLink, History, Nfc } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { History, Nfc } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,7 +13,6 @@ import {
   decrementInventoryItem,
   ErpApiError,
   fetchErpInventory,
-  getErpApiKey,
   placeErpOrder,
 } from "@/lib/pivoton-erp";
 import { useAuth } from "@/context/AuthContext";
@@ -27,13 +26,32 @@ import {
 } from "@/services/shop-orders";
 import type { ErpInventoryItem, ErpInventoryResult, PaymentMethod, ShippingInfo, ShopOrder } from "@/types/erp";
 
-type ShopTab = "shopping" | "order-history" | "gateways" | "pos";
+type ShopTab = "shopping" | "order-history" | "pos";
+
+type ShopSearch = {
+  tab: ShopTab;
+};
 
 export const Route = createFileRoute("/shop")({
-  validateSearch: (search: Record<string, unknown>): { tab: ShopTab } => {
+  beforeLoad: ({ search }) => {
+    if (search.tab === "gateways") {
+      throw redirect({
+        to: "/marketplace",
+        search: {
+          tab: "gateways",
+          ...(search.oauth === "success" ? { oauth: "success" as const } : {}),
+          ...(typeof search.gateway === "string" ? { gateway: search.gateway } : {}),
+        },
+      });
+    }
+  },
+  validateSearch: (search: Record<string, unknown>): ShopSearch => {
     const tab = search.tab;
-    if (tab === "order-history" || tab === "history") return { tab: "order-history" };
-    if (tab === "gateways" || tab === "pos") return { tab };
+
+    if (tab === "order-history" || tab === "history") {
+      return { tab: "order-history" };
+    }
+    if (tab === "pos") return { tab: "pos" };
     return { tab: "shopping" };
   },
   head: () => ({
@@ -54,13 +72,6 @@ export const Route = createFileRoute("/shop")({
   component: Shop,
 });
 
-const gateways = [
-  { name: "Meridian Securities", markets: "US, EU equities", fee: "0.05% / order" },
-  { name: "Nordvik Trade", markets: "ETFs, index futures", fee: "$0.99 flat" },
-  { name: "Kaisen Brokerage", markets: "APAC equities", fee: "0.08% / order" },
-  { name: "Atlas Global", markets: "FX, commodities", fee: "Spread only" },
-];
-
 function Shop() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -78,8 +89,10 @@ function Shop() {
   const inventoryQuery = useQuery({
     queryKey: ["erp-inventory"],
     queryFn: fetchErpInventory,
+    enabled: activeTab === "shopping",
     staleTime: 30_000,
     refetchInterval: activeTab === "shopping" ? 60_000 : false,
+    retry: false,
   });
 
   const ordersQuery = useQuery({
@@ -88,17 +101,6 @@ function Shop() {
     enabled: activeTab === "order-history" && Boolean(user?.id),
     refetchInterval: activeTab === "order-history" ? 15_000 : false,
   });
-
-  const warnedRef = useRef(false);
-
-  useEffect(() => {
-    if (inventoryQuery.data?.warning && !warnedRef.current) {
-      warnedRef.current = true;
-      toast.message("Catalog sync notice", {
-        description: inventoryQuery.data.warning,
-      });
-    }
-  }, [inventoryQuery.data?.warning]);
 
   const handleConfirmCheckout = useCallback(
     async (input: {
@@ -204,8 +206,6 @@ function Shop() {
     [balance?.available_balance, checkoutProduct, navigate, openAuthModal, queryClient, refreshBalance, user],
   );
 
-  const apiKeyConfigured = Boolean(getErpApiKey());
-
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
       <h1 className="text-4xl font-semibold sm:text-5xl">Affiliation marketplace</h1>
@@ -213,17 +213,6 @@ function Shop() {
         Pivoton is not an exchange. We aggregate certified brokerage gateways and partner merchants
         so your capital, your spending and your loan all live in one place.
       </p>
-
-      {!apiKeyConfigured && (
-        <div className="mt-6 flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            Set <code className="text-xs">VITE_PIVOTON_ERP_API_KEY</code> in{" "}
-            <code className="text-xs">.env.local</code> to sync live inventory and orders from
-            Pivoton Affiliate ERP.
-          </p>
-        </div>
-      )}
 
       <Tabs
         value={activeTab}
@@ -240,7 +229,6 @@ function Shop() {
             <History className="h-3.5 w-3.5" />
             Order history
           </TabsTrigger>
-          <TabsTrigger value="gateways">Trading gateways</TabsTrigger>
           <TabsTrigger value="pos">POS & NFC</TabsTrigger>
         </TabsList>
 
@@ -266,21 +254,6 @@ function Shop() {
             loading={ordersQuery.isLoading}
             onTrackOrder={setTrackingOrder}
           />
-        </TabsContent>
-
-        <TabsContent value="gateways" className="mt-8 grid gap-6 sm:grid-cols-2">
-          {gateways.map((g) => (
-            <div key={g.name} className="panel flex items-center justify-between gap-4 p-7">
-              <div>
-                <h2 className="text-base font-semibold">{g.name}</h2>
-                <p className="mt-1 text-xs text-muted-foreground">{g.markets}</p>
-                <p className="mt-3 text-xs text-primary">{g.fee}</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => toast("Gateway linking coming soon")}>
-                Connect <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ))}
         </TabsContent>
 
         <TabsContent value="pos" className="mt-8">

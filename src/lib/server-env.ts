@@ -1,14 +1,18 @@
-/** Resolve server-side secrets from Vite-injected env or Nitro process.env. */
-export function getServerEnv(key: string, viteKey?: string): string {
-  const viteName = viteKey ?? `VITE_${key}`;
-  const fromMeta =
-    (import.meta.env as Record<string, string | undefined>)[viteName]?.trim() ||
-    (import.meta.env as Record<string, string | undefined>)[key]?.trim();
+/** Resolve server-side secrets from Vite/Nitro env (NEXT_PUBLIC_, VITE_, or bare keys). */
+export function getServerEnv(key: string, ...fallbackKeys: string[]): string {
+  const keys = [key, ...fallbackKeys];
+  const meta = import.meta.env as Record<string, string | undefined>;
 
-  if (fromMeta) return fromMeta;
+  for (const name of keys) {
+    const fromMeta = meta[name]?.trim();
+    if (fromMeta) return fromMeta;
+  }
 
   if (typeof process !== "undefined" && process.env) {
-    return process.env[viteName]?.trim() || process.env[key]?.trim() || "";
+    for (const name of keys) {
+      const fromProcess = process.env[name]?.trim();
+      if (fromProcess) return fromProcess;
+    }
   }
 
   return "";
@@ -20,4 +24,46 @@ export function getTwelveDataApiKey(): string {
 
 export function getGeminiApiKey(): string {
   return getServerEnv("GEMINI_API_KEY", "VITE_GEMINI_API_KEY");
+}
+
+export function getAlpacaApiKeyId(): string {
+  return getServerEnv("ALPACA_API_KEY_ID");
+}
+
+export function getAlpacaApiSecretKey(): string {
+  return getServerEnv("ALPACA_API_SECRET_KEY");
+}
+
+export function getAlpacaBaseUrl(): string {
+  return (
+    getServerEnv("ALPACA_PAPER_BASE_URL", "ALPACA_BASE_URL") ||
+    "https://paper-api.alpaca.markets"
+  );
+}
+
+export function getAlpacaDataUrl(): string {
+  return getServerEnv("ALPACA_DATA_URL") || "https://data.alpaca.markets";
+}
+
+export function getAlpacaOAuthClientId(): string {
+  return getServerEnv("NEXT_PUBLIC_ALPACA_OAUTH_CLIENT_ID", "ALPACA_OAUTH_CLIENT_ID");
+}
+
+export function getAlpacaOAuthClientSecret(): string {
+  return getServerEnv("ALPACA_OAUTH_CLIENT_SECRET");
+}
+
+export function getAlpacaOAuthRedirectUri(): string {
+  return (
+    getServerEnv("NEXT_PUBLIC_ALPACA_REDIRECT_URI", "ALPACA_REDIRECT_URI") ||
+    "http://localhost:8080/api/auth/alpaca/callback"
+  );
+}
+
+export function isAlpacaConfigured(): boolean {
+  return Boolean(getAlpacaApiKeyId() && getAlpacaApiSecretKey());
+}
+
+export function isAlpacaOAuthConfigured(): boolean {
+  return Boolean(getAlpacaOAuthClientId() && getAlpacaOAuthClientSecret());
 }
