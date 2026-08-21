@@ -17,6 +17,7 @@ import { Route as LoansRouteImport } from './routes/loans'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ShopRouteImport } from './routes/shop'
+import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as ShopHistoryRouteImport } from './routes/shop.history'
 import { Route as ShopTrackOrderIdRouteImport } from './routes/shop.track.$orderId'
@@ -62,6 +63,11 @@ const ShopRoute = ShopRouteImport.update({
   path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WalletRoute = WalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
   id: '/auth/reset-password',
   path: '/auth/reset-password',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
   '/shop': typeof ShopRouteWithChildren
+  '/wallet': typeof WalletRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/shop/history': typeof ShopHistoryRoute
   '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
   '/shop': typeof ShopRouteWithChildren
+  '/wallet': typeof WalletRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/shop/history': typeof ShopHistoryRoute
   '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/marketplace': typeof MarketplaceRoute
   '/pricing': typeof PricingRoute
   '/shop': typeof ShopRouteWithChildren
+  '/wallet': typeof WalletRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/shop/history': typeof ShopHistoryRoute
   '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/wallet'
     | '/auth/reset-password'
     | '/shop/history'
     | '/shop/track/$orderId'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/wallet'
     | '/auth/reset-password'
     | '/shop/history'
     | '/shop/track/$orderId'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/pricing'
     | '/shop'
+    | '/wallet'
     | '/auth/reset-password'
     | '/shop/history'
     | '/shop/track/$orderId'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   MarketplaceRoute: typeof MarketplaceRoute
   PricingRoute: typeof PricingRoute
   ShopRoute: typeof ShopRouteWithChildren
+  WalletRoute: typeof WalletRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   ApiAuthAlpacaCallbackRoute: typeof ApiAuthAlpacaCallbackRoute
 }
@@ -242,6 +255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/wallet': {
+      id: '/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof WalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/reset-password': {
       id: '/auth/reset-password'
       path: '/auth/reset-password'
@@ -294,6 +314,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketplaceRoute: MarketplaceRoute,
   PricingRoute: PricingRoute,
   ShopRoute: ShopRouteWithChildren,
+  WalletRoute: WalletRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   ApiAuthAlpacaCallbackRoute: ApiAuthAlpacaCallbackRoute,
 }

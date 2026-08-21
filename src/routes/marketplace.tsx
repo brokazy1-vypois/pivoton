@@ -163,7 +163,7 @@ function Marketplace() {
             value="deals"
             className="rounded-full px-4 py-2 text-sm text-slate-400 transition-colors hover:text-slate-200 data-[state=active]:bg-[#1E293B] data-[state=active]:text-white data-[state=active]:shadow-none"
           >
-            Safe Deals
+            Guaranteed Deals
           </TabsTrigger>
           <TabsTrigger
             value="gateways"

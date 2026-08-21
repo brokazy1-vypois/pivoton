@@ -4,6 +4,10 @@ export interface UserBalance {
   disbursed_loan_balance: number;
   spent_via_pos: number;
   under_investment: number;
+  /** ACH / Plaid deposits minus withdrawals (external wallet cash). */
+  wallet_cash: number;
+  /** Tracked investment profits credited to the wallet. */
+  cumulative_yield: number;
   available_balance: number;
   labor_contract_verified: boolean;
   updated_at?: string;
@@ -31,10 +35,24 @@ export function computeAvailableBalance(input: {
   disbursed_loan_balance: number;
   spent_via_pos: number;
   under_investment: number;
+  wallet_cash?: number;
 }): number {
   return Math.max(
     0,
-    Math.round((input.disbursed_loan_balance - input.spent_via_pos - input.under_investment) * 100) /
-      100,
+    Math.round(
+      (input.disbursed_loan_balance +
+        (input.wallet_cash ?? 0) -
+        input.spent_via_pos -
+        input.under_investment) *
+        100,
+    ) / 100,
   );
+}
+
+export function computePortfolioTotal(input: {
+  available_balance: number;
+  under_investment: number;
+  cumulative_yield?: number;
+}): number {
+  return Math.round((input.available_balance + input.under_investment + (input.cumulative_yield ?? 0)) * 100) / 100;
 }

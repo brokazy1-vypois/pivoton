@@ -10,6 +10,7 @@ const nav = [
   { to: "/brokers", label: "Brokers" },
   { to: "/feed", label: "Hope Feed" },
   { to: "/shop", label: "Shopping" },
+  { to: "/wallet", label: "Wallet" },
   { to: "/loans", label: "Loans" },
   { to: "/dashboard", label: "Dashboard" },
   { to: "/pricing", label: "Pricing" },
