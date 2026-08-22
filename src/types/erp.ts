@@ -17,6 +17,7 @@ export interface ErpInventoryItem {
   cashback_percent: number;
   warehouse_stock: number;
   image_url?: string | null;
+  description?: string | null;
 }
 
 export interface ShippingInfo {

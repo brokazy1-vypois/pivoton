@@ -114,6 +114,7 @@ export function normalizeInventoryItem(raw: unknown, index = 0): ErpInventoryIte
     cashback_percent: deriveCashbackPercent(raw),
     warehouse_stock: Math.max(0, Math.round(stock)),
     image_url: pickImageUrl(raw),
+    description: pickString(raw, "description", "short_description"),
   };
 }
 

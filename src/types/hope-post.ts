@@ -1,5 +1,13 @@
 export type HopeStatus = "fulfilled" | "in_progress";
 
+export type HopeAttachmentFileType = "image" | "video" | "document";
+
+export interface HopePostAttachment {
+  url: string;
+  file_type: HopeAttachmentFileType;
+  file_name: string;
+}
+
 export interface HopePost {
   id: string;
   user_id: string;
@@ -9,7 +17,16 @@ export interface HopePost {
   content: string;
   likes_count: number;
   created_at: string;
+  edited_at?: string | null;
   hope_status?: HopeStatus | null;
+  /** Persisted media from Supabase Storage. */
+  attachments?: HopePostAttachment[];
+  /** Optional embedded marketplace product URL (legacy single link). */
+  marketplace_link?: string | null;
+  /** All marketplace product URLs attached to this post. */
+  marketplace_links?: string[];
+  /** Legacy seed thumbnails — derived from attachments when present. */
+  image_urls?: string[];
 }
 
 export interface HopeComment {

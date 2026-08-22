@@ -1,22 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
-import { Heart, MessageCircle, Phone, Send, Sparkle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { MessageCircle, Phone } from "lucide-react";
 import { toast } from "sonner";
-import { HopeCommentThread } from "@/components/hope-feed/HopeCommentThread";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { HopePostCard } from "@/components/hope-feed/HopePostCard";
+import { HopePostComposer } from "@/components/hope-feed/HopePostComposer";
+import { HopeImageMagnifierProvider } from "@/components/hope-feed/ImageCursorMagnifier";
 import { useAuth } from "@/context/AuthContext";
 import { profileFromPost } from "@/data/seed-hope-posts";
 import { useFeedScrollSpy } from "@/hooks/useFeedScrollSpy";
 import { groupCommentsByPost } from "@/lib/comment-tree";
-import { cn } from "@/lib/utils";
+import { fetchErpInventory } from "@/lib/pivoton-erp";
 import {
   createHopePost,
   fetchHopeComments,
   fetchHopePosts,
 } from "@/services/hope-posts";
-import type { HopeComment, HopePost, HopeUserProfile } from "@/types/hope-post";
+import type { HopeComment, HopePost, HopePostAttachment, HopeUserProfile } from "@/types/hope-post";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/feed")({
   head: () => ({
@@ -52,14 +53,24 @@ function formatHopeStatus(status: HopePost["hope_status"]): string | null {
   return status === "in_progress" ? "in progress" : status;
 }
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
 function Feed() {
   const { user, openAuthModal } = useAuth();
-  const [draft, setDraft] = useState("");
   const [posts, setPosts] = useState<HopePost[]>([]);
   const [commentsByPost, setCommentsByPost] = useState<Record<string, HopeComment[]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isPosting, setIsPosting] = useState(false);
   const [layoutKey, setLayoutKey] = useState(0);
+
+  const catalogQuery = useQuery({
+    queryKey: ["erp-inventory"],
+    queryFn: fetchErpInventory,
+    staleTime: 60_000,
+  });
+  const catalog = catalogQuery.data?.items ?? [];
 
   const postIds = useMemo(() => posts.map((p) => p.id), [posts]);
   const { activePostId, setPostRef, refreshScrollSpy } = useFeedScrollSpy(postIds, layoutKey);
@@ -126,10 +137,33 @@ function Feed() {
     }));
   }, []);
 
-  const handlePost = async () => {
-    const content = draft.trim();
-    if (!content) return;
+  const handlePostUpdated = useCallback(
+    (updated: HopePost) => {
+      setPosts((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)));
+      handleThreadLayoutChange();
+    },
+    [handleThreadLayoutChange],
+  );
 
+  const handlePostDeleted = useCallback(
+    (postId: string) => {
+      setPosts((prev) => prev.filter((entry) => entry.id !== postId));
+      setCommentsByPost((prev) => {
+        const next = { ...prev };
+        delete next[postId];
+        return next;
+      });
+      handleThreadLayoutChange();
+    },
+    [handleThreadLayoutChange],
+  );
+
+  const handlePost = async (input: {
+    content: string;
+    attachments: HopePostAttachment[];
+    marketplace_link: string | null;
+    marketplace_links: string[];
+  }) => {
     if (!user) {
       openAuthModal("Please sign in to post your hopes.");
       return;
@@ -142,13 +176,17 @@ function Feed() {
         author_name: user.fullName,
         author_avatar: user.avatar,
         job_role: user.role ?? null,
-        content,
+        content: input.content,
+        attachments: input.attachments,
+        marketplace_link: input.marketplace_link,
+        marketplace_links: input.marketplace_links,
       });
       setPosts((prev) => [post, ...prev]);
-      setDraft("");
       toast.success("Hope posted to your timeline");
-    } catch {
-      toast.error("Failed to save your hope — try again");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      toast.error("Failed to save your hope — try again", { description: message });
+      throw error;
     } finally {
       setIsPosting(false);
     }
@@ -164,50 +202,47 @@ function Feed() {
           the whole conversation reads like a diagram, not a wall.
         </p>
 
-        <div className="panel mt-10 p-6">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="I hope…"
-            className="min-h-24 resize-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
+        <HopeImageMagnifierProvider>
+          <HopePostComposer
+            userId={user?.id ?? null}
+            isAuthenticated={Boolean(user)}
+            isUuidUser={Boolean(user && isUuid(user.id))}
+            isPosting={isPosting}
+            catalog={catalog}
+            catalogLoading={catalogQuery.isLoading}
+            onRequireAuth={() => openAuthModal("Please sign in to post your hopes.")}
+            onSubmit={handlePost}
           />
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => toast("AI composer is a Premium feature")}
-            >
-              <Sparkle className="mr-1.5 h-3.5 w-3.5" /> Compose with AI
-            </Button>
-            <Button size="sm" disabled={!draft.trim() || isPosting} onClick={() => void handlePost()}>
-              <Send className="mr-1.5 h-3.5 w-3.5" /> {isPosting ? "Posting…" : "Post"}
-            </Button>
-          </div>
-        </div>
 
-        <div className="mt-10 space-y-6">
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading hopes…</p>
-          ) : posts.length === 0 ? (
-            <p className="panel p-6 text-sm text-muted-foreground">
-              No hopes posted yet. Be the first to share an intention.
-            </p>
-          ) : (
-            posts.map((post) => (
-              <HopePostCard
-                key={post.id}
-                post={post}
-                comments={commentsByPost[post.id] ?? []}
-                ref={setPostRef(post.id)}
-                isActive={post.id === activePostId}
-                onThreadLayoutChange={handleThreadLayoutChange}
-                onCommentAdded={(c) => handleAddComment(post.id, c)}
-                onCommentReplaced={(tempId, saved) => handleReplaceComment(post.id, tempId, saved)}
-                onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
-              />
-            ))
-          )}
-        </div>
+          <div className="mt-10 space-y-6">
+            {isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading hopes…</p>
+            ) : posts.length === 0 ? (
+              <p className="panel p-6 text-sm text-muted-foreground">
+                No hopes posted yet. Be the first to share an intention.
+              </p>
+            ) : (
+              posts.map((post) => (
+                <HopePostCard
+                  key={post.id}
+                  post={post}
+                  catalog={catalog}
+                  catalogLoading={catalogQuery.isLoading}
+                  comments={commentsByPost[post.id] ?? []}
+                  ref={setPostRef(post.id)}
+                  isActive={post.id === activePostId}
+                  currentUserId={user?.id ?? null}
+                  onPostUpdated={handlePostUpdated}
+                  onPostDeleted={handlePostDeleted}
+                  onThreadLayoutChange={handleThreadLayoutChange}
+                  onCommentAdded={(c) => handleAddComment(post.id, c)}
+                  onCommentReplaced={(tempId, saved) => handleReplaceComment(post.id, tempId, saved)}
+                  onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
+                />
+              ))
+            )}
+          </div>
+        </HopeImageMagnifierProvider>
       </div>
 
       {/* Right — sticky sidebar (~4 cols) */}
@@ -307,84 +342,3 @@ function PastHopesCard({
     </div>
   );
 }
-
-const HopePostCard = forwardRef<
-  HTMLElement,
-  {
-    post: HopePost;
-    comments: HopeComment[];
-    isActive: boolean;
-    onThreadLayoutChange: () => void;
-    onCommentAdded: (comment: HopeComment) => void;
-    onCommentReplaced: (tempId: string, saved: HopeComment) => void;
-    onCommentRemoved: (tempId: string) => void;
-  }
->(function HopePostCard(
-  {
-    post,
-    comments,
-    isActive,
-    onThreadLayoutChange,
-    onCommentAdded,
-    onCommentReplaced,
-    onCommentRemoved,
-  },
-  ref,
-) {
-  const avatar =
-    post.author_avatar ??
-    post.author_name
-      .split(" ")
-      .map((n) => n[0])
-      .join("");
-
-  const replyCount = comments.length;
-
-  return (
-    <article
-      ref={ref}
-      data-post-id={post.id}
-      data-user-id={post.user_id}
-      className={cn(
-        "panel scroll-mt-28 p-7 transition-all duration-300",
-        isActive && "ring-1 ring-primary/30",
-      )}
-    >
-      <div className="flex items-center gap-2.5">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs font-semibold">
-          {avatar}
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">{post.author_name}</span>
-            {post.job_role && (
-              <Badge variant="secondary" className="text-[10px]">
-                {post.job_role}
-              </Badge>
-            )}
-          </div>
-          <p className="text-[11px] text-muted-foreground">{formatTimeAgo(post.created_at)} ago</p>
-        </div>
-      </div>
-      <p className="mt-4 text-[15px] leading-relaxed">{post.content}</p>
-      <div className="mt-5 flex gap-1">
-        <Button variant="ghost" size="sm" className="text-muted-foreground">
-          <Heart className="mr-1.5 h-3.5 w-3.5" /> {post.likes_count}
-        </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground">
-          <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
-          {replyCount > 0 ? `${replyCount} replies` : "Reply"}
-        </Button>
-      </div>
-
-      <HopeCommentThread
-        postId={post.id}
-        comments={comments}
-        onCommentAdded={onCommentAdded}
-        onCommentReplaced={onCommentReplaced}
-        onCommentRemoved={onCommentRemoved}
-        onLayoutChange={onThreadLayoutChange}
-      />
-    </article>
-  );
-});

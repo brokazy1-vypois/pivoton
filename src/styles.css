@@ -69,6 +69,7 @@
   --background: oklch(0.19 0.045 258);
   --foreground: oklch(0.96 0.008 250);
   --surface: oklch(0.23 0.045 258);
+  --post-card-bg: var(--surface);
   --surface-2: oklch(0.27 0.045 258);
   --card: oklch(0.23 0.045 258);
   --card-foreground: oklch(0.96 0.008 250);
@@ -162,6 +163,7 @@
 
 @utility panel {
   background-color: var(--color-surface);
+  --post-card-bg: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-elevated);

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { History, Nfc } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { CheckoutModal } from "@/components/shop/CheckoutModal";
 import { OrderHistoryPanel } from "@/components/shop/OrderHistoryPanel";
 import { OrderTrackingModal } from "@/components/shop/OrderTrackingModal";
 import { ProductCatalogGrid } from "@/components/shop/ProductCatalogGrid";
+import { ProductDetailModal } from "@/components/shop/ProductDetailModal";
 import {
   decrementInventoryItem,
   ErpApiError,
@@ -30,6 +31,7 @@ type ShopTab = "shopping" | "order-history" | "pos";
 
 type ShopSearch = {
   tab: ShopTab;
+  sku?: string;
 };
 
 export const Route = createFileRoute("/shop")({
@@ -47,12 +49,13 @@ export const Route = createFileRoute("/shop")({
   },
   validateSearch: (search: Record<string, unknown>): ShopSearch => {
     const tab = search.tab;
+    const sku = typeof search.sku === "string" ? search.sku : undefined;
 
     if (tab === "order-history" || tab === "history") {
-      return { tab: "order-history" };
+      return { tab: "order-history", sku };
     }
-    if (tab === "pos") return { tab: "pos" };
-    return { tab: "shopping" };
+    if (tab === "pos") return { tab: "pos", sku };
+    return { tab: "shopping", sku };
   },
   head: () => ({
     meta: [
@@ -77,10 +80,12 @@ function Shop() {
   const queryClient = useQueryClient();
   const { user, openAuthModal } = useAuth();
   const { balance, refreshBalance } = useUserBalance();
-  const { tab } = Route.useSearch();
+  const { tab, sku } = Route.useSearch();
   const [activeTab, setActiveTab] = useState<ShopTab>(tab);
   const [checkoutProduct, setCheckoutProduct] = useState<ErpInventoryItem | null>(null);
+  const [detailProduct, setDetailProduct] = useState<ErpInventoryItem | null>(null);
   const [trackingOrder, setTrackingOrder] = useState<ShopOrder | null>(null);
+  const openedSkuRef = useRef<string | null>(null);
 
   useEffect(() => {
     setActiveTab(tab);
@@ -94,6 +99,27 @@ function Shop() {
     refetchInterval: activeTab === "shopping" ? 60_000 : false,
     retry: false,
   });
+
+  useEffect(() => {
+    if (!sku || activeTab !== "shopping") return;
+    if (openedSkuRef.current === sku) return;
+
+    const items = inventoryQuery.data?.items ?? [];
+    if (items.length === 0) return;
+
+    const normalized = sku.toLowerCase();
+    const match = items.find(
+      (item) =>
+        item.pivoton_sku.toLowerCase() === normalized ||
+        item.pivoton_sku.toLowerCase().endsWith(`-${normalized}`) ||
+        item.pivoton_sku.toLowerCase().includes(normalized),
+    );
+
+    if (match) {
+      openedSkuRef.current = sku;
+      setDetailProduct(match);
+    }
+  }, [activeTab, inventoryQuery.data?.items, sku]);
 
   const ordersQuery = useQuery({
     queryKey: ["shop-orders", user?.id],
@@ -236,6 +262,7 @@ function Shop() {
           <ProductCatalogGrid
             items={inventoryQuery.data?.items ?? []}
             loading={inventoryQuery.isLoading}
+            onViewProduct={setDetailProduct}
             onCheckout={setCheckoutProduct}
           />
         </TabsContent>
@@ -276,6 +303,20 @@ function Shop() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <ProductDetailModal
+        product={detailProduct}
+        open={Boolean(detailProduct)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDetailProduct(null);
+            if (sku) {
+              void navigate({ to: "/shop", search: { tab: "shopping" }, replace: true });
+            }
+          }
+        }}
+        onCheckout={setCheckoutProduct}
+      />
 
       <CheckoutModal
         product={checkoutProduct}
