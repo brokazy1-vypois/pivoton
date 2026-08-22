@@ -1,6 +1,15 @@
 import { generateSeedHopeComments } from "@/data/seed-hope-comments";
 import { generateSeedHopePosts } from "@/data/seed-hope-posts";
-import { imageUrlsFromAttachments, parseHopeAttachments } from "@/lib/hope-attachment-utils";
+import {
+  attachmentsFromImageUrls,
+  filterPersistableAttachments,
+  imageUrlsFromAttachments,
+  isInlinePlaceholderUrl,
+  isLoadableAttachmentUrl,
+  isPersistableAttachmentUrl,
+  parseHopeAttachments,
+  resolveHopePostAttachments,
+} from "@/lib/hope-attachment-utils";
 import { enrichHopePostsWithMedia } from "@/lib/hope-post-media";
 import { parseMarketplaceLinksFromRow } from "@/lib/hope-post-marketplace";
 import { extractMarketplaceLink, extractMarketplaceLinks } from "@/lib/shop-link-parser";
@@ -11,6 +20,8 @@ const LOCAL_POSTS_KEY = "pivoton-hope-posts";
 const LOCAL_COMMENTS_KEY = "pivoton-hope-comments";
 const LOCAL_SEED_KEY = "pivoton-hope-seeded-v2";
 const LOCAL_ATTACHMENT_BLOBS_KEY = "pivoton-hope-attachment-blobs";
+/** Durable https attachment URLs keyed by post id — survives fetch/sync overwrites. */
+const LOCAL_ATTACHMENT_CACHE_KEY = "pivoton-hope-attachment-cache";
 /** Optimistic posts while Supabase insert/sync is in flight — survives hard refresh. */
 const LOCAL_PENDING_POSTS_KEY = "pivoton-hope-posts-pending";
 const INLINE_ATTACHMENT_URL_PREFIX = "inline://";
@@ -45,12 +56,57 @@ function hasInlineAttachments(attachments?: HopePostAttachment[]): boolean {
   return Boolean(attachments?.some((attachment) => attachment.url.startsWith("data:")));
 }
 
-function isInlinePlaceholderUrl(url: string): boolean {
-  return url.startsWith(INLINE_ATTACHMENT_URL_PREFIX);
+function readAttachmentCache(): Record<string, HopePostAttachment[]> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(LOCAL_ATTACHMENT_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, HopePostAttachment[]>) : {};
+  } catch {
+    return {};
+  }
 }
 
-function isPersistableAttachmentUrl(url: string): boolean {
-  return url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:");
+function writeAttachmentCache(cache: Record<string, HopePostAttachment[]>) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_ATTACHMENT_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Best-effort durable cache.
+  }
+}
+
+function cachePostAttachments(postId: string, attachments: HopePostAttachment[]) {
+  const persistable = filterPersistableAttachments(attachments);
+  if (persistable.length === 0) return;
+
+  const cache = readAttachmentCache();
+  cache[postId] = mergeAttachmentLists(cache[postId], persistable) ?? persistable;
+  writeAttachmentCache(cache);
+}
+
+function removeAttachmentCache(postId: string) {
+  const cache = readAttachmentCache();
+  if (!cache[postId]) return;
+  delete cache[postId];
+  writeAttachmentCache(cache);
+}
+
+function applyAttachmentCache(post: HopePost): HopePost {
+  const cached = readAttachmentCache()[post.id];
+  const resolved = resolveHopePostAttachments(post);
+  const attachments = mergeAttachmentLists(resolved, cached) ?? cached ?? resolved;
+  return normalizeHopePost({ ...post, attachments: attachments.length > 0 ? attachments : undefined });
+}
+
+function pickBestAttachments(remote: HopePost, local: HopePost): HopePostAttachment[] | undefined {
+  const cache = readAttachmentCache()[remote.id] ?? readAttachmentCache()[local.id];
+  const remoteResolved = resolveHopePostAttachments(remote);
+  const localResolved = resolveHopePostAttachments(local);
+  const merged = mergeAttachmentLists(remoteResolved, localResolved, cache);
+  if (merged?.length) return merged;
+
+  if (localResolved.length >= remoteResolved.length) return localResolved.length > 0 ? localResolved : undefined;
+  return remoteResolved.length > 0 ? remoteResolved : undefined;
 }
 
 function mergeAttachmentLists(
@@ -62,6 +118,7 @@ function mergeAttachmentLists(
     if (!list?.length) continue;
     for (const attachment of list) {
       if (isInlinePlaceholderUrl(attachment.url)) continue;
+      if (!isLoadableAttachmentUrl(attachment.url)) continue;
       byUrl.set(attachment.url, attachment);
     }
   }
@@ -71,22 +128,35 @@ function mergeAttachmentLists(
 }
 
 function withDerivedImageUrls(post: HopePost): HopePost {
-  const attachments = post.attachments;
-  const fromAttachments = attachments ? imageUrlsFromAttachments(attachments) : [];
+  const attachments = resolveHopePostAttachments(post);
+  const fromAttachments = imageUrlsFromAttachments(attachments);
   const image_urls =
     fromAttachments.length > 0
       ? fromAttachments
-      : post.image_urls?.filter((url) => isPersistableAttachmentUrl(url));
+      : post.image_urls?.filter((url) => isLoadableAttachmentUrl(url));
 
   return {
     ...post,
-    attachments: attachments?.length ? attachments : undefined,
+    attachments: attachments.length > 0 ? attachments : undefined,
     image_urls: image_urls?.length ? image_urls : undefined,
   };
 }
 
+function normalizeHopePost(post: HopePost): HopePost {
+  const normalized = withDerivedImageUrls(post);
+  if (normalized.attachments?.length) {
+    cachePostAttachments(normalized.id, normalized.attachments);
+  }
+  return normalized;
+}
+
 function hydrateLocalPost(post: HopePost): HopePost {
-  if (!post.attachments?.length) return withDerivedImageUrls(post);
+  const cached = readAttachmentCache()[post.id];
+  if (cached?.length) {
+    return withDerivedImageUrls({ ...post, attachments: mergeAttachmentLists(post.attachments, cached) ?? cached });
+  }
+
+  if (!post.attachments?.length) return applyAttachmentCache(withDerivedImageUrls(post));
 
   const blobs = readAttachmentBlobs();
   const blobAttachments = blobs[post.id];
@@ -102,8 +172,12 @@ function hydrateLocalPost(post: HopePost): HopePost {
     return withDerivedImageUrls({ ...post, attachments: resolved });
   }
 
-  // Keep metadata rather than dropping attachments when blob sidecar is missing.
-  return withDerivedImageUrls(post);
+  const fromLegacyUrls = attachmentsFromImageUrls(post.image_urls ?? []);
+  if (fromLegacyUrls.length > 0) {
+    return withDerivedImageUrls({ ...post, attachments: fromLegacyUrls });
+  }
+
+  return applyAttachmentCache(withDerivedImageUrls(post));
 }
 
 function postForLocalStorage(post: HopePost): HopePost {
@@ -186,8 +260,26 @@ function clearPendingHopePost(postId: string) {
   writePendingPosts(pending);
 }
 
+/** Never persist a post with fewer attachments than cache / existing local copy. */
+function reconcilePostForStorage(post: HopePost, existing?: HopePost): HopePost {
+  const cached = readAttachmentCache()[post.id];
+  const existingResolved = existing ? resolveHopePostAttachments(existing) : [];
+  const postResolved = resolveHopePostAttachments(post);
+  const attachments =
+    mergeAttachmentLists(postResolved, existingResolved, cached) ??
+    (existingResolved.length > 0 ? existingResolved : undefined) ??
+    (cached?.length ? cached : undefined);
+
+  return applyAttachmentCache({
+    ...post,
+    attachments,
+  });
+}
+
 function syncLocalPostsCache(posts: HopePost[]) {
-  writeLocalPostsSafe(posts);
+  const existingById = new Map(readLocalPosts().map((post) => [post.id, post]));
+  const safePosts = posts.map((post) => reconcilePostForStorage(post, existingById.get(post.id)));
+  writeLocalPostsSafe(safePosts);
 }
 
 function persistLocalPost(post: HopePost) {
@@ -200,12 +292,16 @@ function replaceLocalPost(post: HopePost) {
   const index = posts.findIndex((entry) => entry.id === normalized.id);
   if (index >= 0) posts[index] = normalized;
   else posts.unshift(normalized);
+  if (normalized.attachments?.length) {
+    cachePostAttachments(normalized.id, normalized.attachments);
+  }
   writeLocalPostsSafe(posts);
 }
 
 function deleteLocalPost(postId: string) {
   const posts = readLocalPosts().filter((entry) => entry.id !== postId);
   writeLocalPostsSafe(posts);
+  removeAttachmentCache(postId);
 
   const blobs = readAttachmentBlobs();
   if (blobs[postId]) {
@@ -305,7 +401,7 @@ function isUuid(value: string): boolean {
 }
 
 function mergeHopePost(remote: HopePost, local: HopePost): HopePost {
-  const attachments = mergeAttachmentLists(remote.attachments, local.attachments);
+  const attachments = pickBestAttachments(remote, local);
   const remoteLinks = remote.marketplace_links ?? [];
   const localLinks = local.marketplace_links ?? [];
   const marketplace_links = localLinks.length >= remoteLinks.length ? localLinks : remoteLinks;
@@ -313,7 +409,7 @@ function mergeHopePost(remote: HopePost, local: HopePost): HopePost {
   const localEdited = local.edited_at ? new Date(local.edited_at).getTime() : 0;
   const preferLocalContent = localEdited >= remoteEdited;
 
-  return withDerivedImageUrls({
+  const merged = withDerivedImageUrls({
     ...remote,
     ...local,
     content: preferLocalContent ? local.content : remote.content,
@@ -322,6 +418,12 @@ function mergeHopePost(remote: HopePost, local: HopePost): HopePost {
     marketplace_links: marketplace_links.length > 0 ? marketplace_links : undefined,
     marketplace_link: local.marketplace_link ?? remote.marketplace_link,
   });
+
+  if (merged.attachments?.length) {
+    cachePostAttachments(merged.id, merged.attachments);
+  }
+
+  return merged;
 }
 
 function mergePosts(remote: HopePost[], local: HopePost[]): HopePost[] {
@@ -390,7 +492,7 @@ export async function seedHopePostsIfEmpty(): Promise<void> {
 }
 
 const HOPE_POSTS_FULL_SELECT =
-  "id, user_id, author_name, author_avatar, job_role, content, likes_count, created_at, edited_at, hope_status, attachments, marketplace_link, marketplace_links, image_urls";
+  "id, user_id, author_name, author_avatar, job_role, content, likes_count, created_at, edited_at, hope_status, attachments, marketplace_link, marketplace_links";
 
 async function fetchHopePostsFromSupabase(
   supabase: NonNullable<ReturnType<typeof getSupabase>>,
@@ -420,16 +522,51 @@ async function fetchHopePostsFromSupabase(
   return null;
 }
 
+/** Synchronous read for instant feed hydration before async Supabase fetch. */
+export function readHopePostsFromLocalStorage(): HopePost[] {
+  return sortPosts([...readLocalPosts(), ...readPendingPosts()].map(applyAttachmentCache));
+}
+
+async function backfillRemoteAttachments(
+  supabase: NonNullable<ReturnType<typeof getSupabase>>,
+  posts: HopePost[],
+  remoteById: Map<string, HopePost>,
+): Promise<void> {
+  for (const post of posts) {
+    const remote = remoteById.get(post.id);
+    const localCount = resolveHopePostAttachments(post).length;
+    const remoteCount = remote ? resolveHopePostAttachments(remote).length : 0;
+    if (localCount === 0 || localCount <= remoteCount) continue;
+
+    const persistable = filterPersistableAttachments(resolveHopePostAttachments(post));
+    if (persistable.length === 0) continue;
+
+    await tryPersistAttachmentsToSupabase(supabase, post.id, {
+      attachments: persistable,
+      marketplace_link: post.marketplace_link ?? null,
+      marketplace_links: post.marketplace_links ?? [],
+    });
+  }
+}
+
 export async function fetchHopePosts(): Promise<HopePost[]> {
   await seedHopePostsIfEmpty();
 
+  const supabase = getSupabase();
+  const remote = supabase ? await fetchHopePostsFromSupabase(supabase) : null;
+
+  // Re-read local after the network round-trip so edits during fetch are not overwritten.
   const local = readLocalPosts();
   const pending = readPendingPosts();
-  const supabase = getSupabase();
+  const remotePosts = remote ?? [];
+  const remoteById = new Map(remotePosts.map((post) => [post.id, post]));
 
-  const remote = supabase ? await fetchHopePostsFromSupabase(supabase) : null;
-  const merged = mergePosts(remote ?? [], [...local, ...pending]);
-  const enriched = enrichHopePostsWithMedia(sortPosts(merged));
+  const merged = mergePosts(remotePosts, [...local, ...pending]).map(applyAttachmentCache);
+  const enriched = enrichHopePostsWithMedia(sortPosts(merged)).map((post) => normalizeHopePost(post));
+
+  if (supabase) {
+    void backfillRemoteAttachments(supabase, enriched, remoteById);
+  }
 
   for (const post of enriched) {
     clearPendingHopePost(post.id);
@@ -540,6 +677,29 @@ function isSchemaMismatchError(error: { message?: string; code?: string } | null
   );
 }
 
+function resolveAttachmentsForUpdate(
+  input: HopePostAttachment[] | undefined,
+  existing: HopePost,
+  attachmentsTouched: boolean,
+): HopePostAttachment[] {
+  const existingResolved = resolveHopePostAttachments(existing);
+
+  if (input === undefined) return existingResolved;
+
+  if (!attachmentsTouched && input.length === 0 && existingResolved.length > 0) {
+    return existingResolved;
+  }
+
+  const persistableInput = filterPersistableAttachments(input);
+  if (persistableInput.length > 0) return input;
+
+  if (input.length === 0) return [];
+
+  if (existingResolved.length > 0) return existingResolved;
+
+  return input;
+}
+
 async function tryPersistAttachmentsToSupabase(
   supabase: NonNullable<ReturnType<typeof getSupabase>>,
   postId: string,
@@ -548,17 +708,20 @@ async function tryPersistAttachmentsToSupabase(
     marketplace_link: string | null;
     marketplace_links: string[];
   },
-): Promise<void> {
-  if (payload.attachments.length === 0) return;
+): Promise<boolean> {
+  const persistable = filterPersistableAttachments(payload.attachments);
+  if (persistable.length === 0) return false;
 
-  await supabase
+  const { error } = await supabase
     .from("hope_posts")
     .update({
-      attachments: payload.attachments,
+      attachments: persistable,
       marketplace_link: payload.marketplace_link,
       marketplace_links: payload.marketplace_links,
     })
     .eq("id", postId);
+
+  return !error;
 }
 
 function buildSavedHopePost(
@@ -569,14 +732,20 @@ function buildSavedHopePost(
   edited_at?: string | null,
 ): HopePost {
   const mapped = mapRow(row);
-  const mergedAttachments = mergeAttachmentLists(mapped.attachments, attachments) ?? attachments;
-  return withDerivedImageUrls({
+  const mergedAttachments =
+    mergeAttachmentLists(attachments, mapped.attachments) ??
+    (attachments.length > 0 ? attachments : mapped.attachments);
+  const saved = withDerivedImageUrls({
     ...mapped,
     attachments: mergedAttachments,
     marketplace_link,
     marketplace_links: marketplace_links.length > 0 ? marketplace_links : undefined,
     edited_at: edited_at ?? mapped.edited_at,
   });
+  if (saved.attachments?.length) {
+    cachePostAttachments(saved.id, saved.attachments);
+  }
+  return saved;
 }
 function buildLocalHopePost(input: {
   user_id: string;
@@ -614,6 +783,7 @@ export async function createHopePost(input: {
   marketplace_links?: string[];
 }): Promise<HopePost> {
   const attachments = input.attachments ?? [];
+  const persistableAttachments = filterPersistableAttachments(attachments);
   const { marketplace_link, marketplace_links } = resolveMarketplaceFields(input);
 
   const optimistic = withDerivedImageUrls(
@@ -646,7 +816,7 @@ export async function createHopePost(input: {
       .from("hope_posts")
       .insert({
         ...baseRow,
-        attachments,
+        attachments: persistableAttachments,
         marketplace_link,
         marketplace_links,
       })
@@ -670,8 +840,8 @@ export async function createHopePost(input: {
 
       if (!minimalInsert.error && minimalInsert.data) {
         const postId = String(minimalInsert.data.id);
-        await tryPersistAttachmentsToSupabase(supabase, postId, {
-          attachments,
+        await tryPersistAttachmentsToSupabase(supabase, String(minimalInsert.data.id), {
+          attachments: persistableAttachments,
           marketplace_link,
           marketplace_links,
         });
@@ -702,13 +872,15 @@ export async function updateHopePost(
     attachments?: HopePostAttachment[];
     marketplace_link?: string | null;
     marketplace_links?: string[];
+    attachmentsTouched?: boolean;
+    existingPost?: HopePost;
   },
 ): Promise<HopePost> {
-  const attachments = input.attachments ?? [];
   const { marketplace_link, marketplace_links } = resolveMarketplaceFields(input);
   const edited_at = new Date().toISOString();
 
   const existing =
+    input.existingPost ??
     readLocalPosts().find((entry) => entry.id === postId) ??
     ({
       id: postId,
@@ -725,24 +897,54 @@ export async function updateHopePost(
     throw new Error("You can only edit your own posts.");
   }
 
+  const attachments = resolveAttachmentsForUpdate(
+    input.attachments,
+    existing,
+    input.attachmentsTouched ?? true,
+  );
+  const persistableAttachments = filterPersistableAttachments(attachments);
+
+  const optimistic = withDerivedImageUrls({
+    ...existing,
+    content: input.content,
+    attachments: attachments.length > 0 ? attachments : undefined,
+    marketplace_link,
+    marketplace_links,
+    edited_at,
+  });
+  if (optimistic.attachments?.length) {
+    cachePostAttachments(postId, optimistic.attachments);
+  }
+  stagePendingHopePost(optimistic);
+  replaceLocalPost(optimistic);
+
   const supabase = getSupabase();
 
   if (supabase && isUuid(userId) && isUuid(postId)) {
+    const updatePayload: Record<string, unknown> = {
+      content: input.content,
+      marketplace_link,
+      marketplace_links,
+      edited_at,
+    };
+    if (persistableAttachments.length > 0) {
+      updatePayload.attachments = persistableAttachments;
+    } else if (input.attachmentsTouched && attachments.length === 0) {
+      updatePayload.attachments = [];
+    }
+
     const fullUpdate = await supabase
       .from("hope_posts")
-      .update({
-        content: input.content,
-        attachments,
-        marketplace_link,
-        marketplace_links,
-        edited_at,
-      })
+      .update(updatePayload)
       .eq("id", postId)
       .eq("user_id", userId)
       .select("*")
       .single();
 
     if (!fullUpdate.error && fullUpdate.data) {
+      if (persistableAttachments.length > 0) {
+        cachePostAttachments(postId, persistableAttachments);
+      }
       const saved = buildSavedHopePost(
         fullUpdate.data,
         attachments,
@@ -750,6 +952,7 @@ export async function updateHopePost(
         marketplace_links,
         edited_at,
       );
+      clearPendingHopePost(postId);
       replaceLocalPost(saved);
       return saved;
     }
@@ -764,11 +967,14 @@ export async function updateHopePost(
         .single();
 
       if (!minimalUpdate.error && minimalUpdate.data) {
-        await tryPersistAttachmentsToSupabase(supabase, postId, {
-          attachments,
-          marketplace_link,
-          marketplace_links,
-        });
+        if (persistableAttachments.length > 0) {
+          await tryPersistAttachmentsToSupabase(supabase, postId, {
+            attachments: persistableAttachments,
+            marketplace_link,
+            marketplace_links,
+          });
+          cachePostAttachments(postId, persistableAttachments);
+        }
 
         const saved = buildSavedHopePost(
           minimalUpdate.data,
@@ -777,23 +983,15 @@ export async function updateHopePost(
           marketplace_links,
           edited_at,
         );
+        clearPendingHopePost(postId);
         replaceLocalPost(saved);
         return saved;
       }
     }
   }
 
-  const updated = withDerivedImageUrls({
-    ...existing,
-    content: input.content,
-    attachments: attachments.length > 0 ? attachments : undefined,
-    marketplace_link,
-    marketplace_links,
-    edited_at,
-  });
-
-  replaceLocalPost(updated);
-  return updated;
+  clearPendingHopePost(postId);
+  return optimistic;
 }
 
 export async function deleteHopePost(postId: string, userId: string): Promise<void> {

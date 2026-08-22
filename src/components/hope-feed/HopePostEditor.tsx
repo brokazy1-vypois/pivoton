@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   HOPE_ATTACHMENT_ACCEPT,
+  resolveHopePostAttachments,
   validateHopeAttachmentFile,
 } from "@/lib/hope-attachment-utils";
 import { extractShoppingQuery } from "@/lib/hope-shopping-intent";
@@ -28,6 +29,7 @@ interface HopePostEditorProps {
     attachments: HopePostAttachment[];
     marketplace_link: string | null;
     marketplace_links: string[];
+    attachmentsTouched: boolean;
   }) => Promise<void>;
   onCancel: () => void;
 }
@@ -42,7 +44,10 @@ export function HopePostEditor({
   onCancel,
 }: HopePostEditorProps) {
   const [draft, setDraft] = useState(post.content);
-  const [attachments, setAttachments] = useState<HopePostAttachment[]>(post.attachments ?? []);
+  const [attachments, setAttachments] = useState<HopePostAttachment[]>(() =>
+    resolveHopePostAttachments(post),
+  );
+  const [attachmentsTouched, setAttachmentsTouched] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -57,6 +62,7 @@ export function HopePostEditor({
   const showSuggestions = Boolean(debouncedDraft.trim() && shoppingQuery);
 
   const removeAttachment = useCallback((index: number) => {
+    setAttachmentsTouched(true);
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
@@ -98,6 +104,7 @@ export function HopePostEditor({
 
       try {
         const uploaded = await uploadHopePostAttachments(validFiles, userId);
+        setAttachmentsTouched(true);
         setAttachments((prev) => [...prev, ...uploaded]);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Upload failed";
@@ -128,7 +135,7 @@ export function HopePostEditor({
       const marketplace_links = extractMarketplaceLinks(content);
       const marketplace_link = marketplace_links[0] ?? null;
 
-      await onSave({ content, attachments, marketplace_link, marketplace_links });
+      await onSave({ content, attachments, marketplace_link, marketplace_links, attachmentsTouched });
     } finally {
       setIsSaving(false);
     }

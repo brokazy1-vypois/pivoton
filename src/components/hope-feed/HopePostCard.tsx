@@ -111,11 +111,15 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     attachments: HopePostAttachment[];
     marketplace_link: string | null;
     marketplace_links: string[];
+    attachmentsTouched: boolean;
   }) => {
     if (!currentUserId) return;
 
     try {
-      const updated = await updateHopePost(post.id, currentUserId, input);
+      const updated = await updateHopePost(post.id, currentUserId, {
+        ...input,
+        existingPost: post,
+      });
       onPostUpdated(updated);
       setIsEditing(false);
       toast.success("Post updated");

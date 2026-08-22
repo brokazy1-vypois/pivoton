@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { FileText, Film } from "lucide-react";
 import { HopeImageCarousel } from "@/components/hope-feed/HopeImageCarousel";
 import { resolvePostProductSkus } from "@/lib/hope-post-marketplace";
-import { imageUrlsFromAttachments } from "@/lib/hope-attachment-utils";
+import { imageUrlsFromAttachments, resolveHopePostAttachments } from "@/lib/hope-attachment-utils";
 import { stripShopUrlsFromContent } from "@/lib/shop-link-parser";
 import type { ErpInventoryItem } from "@/types/erp";
 import type { HopePost, HopePostAttachment } from "@/types/hope-post";
@@ -62,14 +62,15 @@ function CompactDocumentBadge({ attachment }: { attachment: HopePostAttachment }
 }
 
 export function HopePostMediaRow({ attachments = [], imageUrls }: HopePostMediaRowProps) {
-  const images = useMemo(() => {
-    const fromAttachments = imageUrlsFromAttachments(attachments);
-    if (fromAttachments.length > 0) return fromAttachments;
-    return imageUrls ?? [];
-  }, [attachments, imageUrls]);
+  const resolvedAttachments = useMemo(
+    () => resolveHopePostAttachments({ attachments, image_urls: imageUrls }),
+    [attachments, imageUrls],
+  );
 
-  const videos = attachments.filter((a) => a.file_type === "video");
-  const documents = attachments.filter((a) => a.file_type === "document");
+  const images = useMemo(() => imageUrlsFromAttachments(resolvedAttachments), [resolvedAttachments]);
+
+  const videos = resolvedAttachments.filter((a) => a.file_type === "video");
+  const documents = resolvedAttachments.filter((a) => a.file_type === "document");
   const hasMedia = images.length > 0 || videos.length > 0 || documents.length > 0;
 
   if (!hasMedia) return null;

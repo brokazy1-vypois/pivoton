@@ -15,6 +15,7 @@ import {
   createHopePost,
   fetchHopeComments,
   fetchHopePosts,
+  readHopePostsFromLocalStorage,
 } from "@/services/hope-posts";
 import type { HopeComment, HopePost, HopePostAttachment, HopeUserProfile } from "@/types/hope-post";
 import { Button } from "@/components/ui/button";
@@ -59,9 +60,13 @@ function isUuid(value: string): boolean {
 
 function Feed() {
   const { user, openAuthModal } = useAuth();
-  const [posts, setPosts] = useState<HopePost[]>([]);
+  const [posts, setPosts] = useState<HopePost[]>(() =>
+    typeof window === "undefined" ? [] : readHopePostsFromLocalStorage(),
+  );
   const [commentsByPost, setCommentsByPost] = useState<Record<string, HopeComment[]>>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() =>
+    typeof window === "undefined" ? true : readHopePostsFromLocalStorage().length === 0,
+  );
   const [isPosting, setIsPosting] = useState(false);
   const [layoutKey, setLayoutKey] = useState(0);
 

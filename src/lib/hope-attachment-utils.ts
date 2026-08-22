@@ -80,5 +80,60 @@ export function parseHopeAttachments(raw: unknown): HopePostAttachment[] {
 }
 
 export function imageUrlsFromAttachments(attachments: HopePostAttachment[]): string[] {
-  return attachments.filter((a) => a.file_type === "image").map((a) => a.url);
+  return attachments
+    .filter((a) => a.file_type === "image" && isLoadableAttachmentUrl(a.url))
+    .map((a) => a.url);
+}
+
+const INLINE_ATTACHMENT_URL_PREFIX = "inline://";
+
+export function isInlinePlaceholderUrl(url: string): boolean {
+  return url.startsWith(INLINE_ATTACHMENT_URL_PREFIX);
+}
+
+/** URLs that can render in `<img src>` / video players. */
+export function isLoadableAttachmentUrl(url: string): boolean {
+  return (
+    url.startsWith("http://") ||
+    url.startsWith("https://") ||
+    url.startsWith("data:") ||
+    url.startsWith("blob:")
+  );
+}
+
+/** URLs safe to persist in Supabase JSONB (remote storage or inline fallback). */
+export function isPersistableAttachmentUrl(url: string): boolean {
+  return (
+    url.startsWith("http://") ||
+    url.startsWith("https://") ||
+    url.startsWith("data:")
+  );
+}
+
+export function attachmentsFromImageUrls(imageUrls: string[]): HopePostAttachment[] {
+  return imageUrls.filter(isLoadableAttachmentUrl).map((url, index) => ({
+    url,
+    file_type: "image" as const,
+    file_name: `image-${index + 1}.jpg`,
+  }));
+}
+
+/** Best-effort attachment list for display, edit init, and save fallbacks. */
+export function resolveHopePostAttachments(post: {
+  attachments?: HopePostAttachment[];
+  image_urls?: string[];
+}): HopePostAttachment[] {
+  const fromAttachments = (post.attachments ?? []).filter(
+    (attachment) => isLoadableAttachmentUrl(attachment.url) && !isInlinePlaceholderUrl(attachment.url),
+  );
+  if (fromAttachments.length > 0) return fromAttachments;
+
+  const fromLegacyUrls = attachmentsFromImageUrls(post.image_urls ?? []);
+  if (fromLegacyUrls.length > 0) return fromLegacyUrls;
+
+  return [];
+}
+
+export function filterPersistableAttachments(attachments: HopePostAttachment[]): HopePostAttachment[] {
+  return attachments.filter((attachment) => isPersistableAttachmentUrl(attachment.url));
 }
