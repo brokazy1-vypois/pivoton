@@ -17,6 +17,12 @@ import { GrowthBookAppProvider } from "@/components/providers/GrowthBookAppProvi
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { Toaster } from "@/components/ui/sonner";
+import { ChatProvider } from "@/context/ChatContext";
+import { HangoutProvider } from "@/context/HangoutContext";
+import { ChatDrawer } from "@/components/chat/ChatDrawer";
+import { HangoutSchedulingModal } from "@/components/hangout/HangoutSchedulingModal";
+import { PeerCallModal } from "@/components/chat/PeerCallModal";
+import { PremiumCallUpgradeModal } from "@/components/chat/PremiumCallUpgradeModal";
 import { AuthProvider } from "@/context/AuthContext";
 import { UserBalanceProvider } from "@/context/UserBalanceContext";
 import { TradingGatewayProvider } from "@/context/TradingGatewayContext";
@@ -134,22 +140,30 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <GrowthBookAppProvider>
         <AuthProvider>
-          <UserBalanceProvider>
-            <TradingGatewayProvider>
-              <div className="flex min-h-screen flex-col">
-                <SiteHeader />
-                <main className="flex-1">
-                  {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-                  <Outlet />
-                </main>
-                <SiteFooter />
-              </div>
-              <AuthModal />
-              <Toaster position="top-center" />
-              <Analytics />
-              <SpeedInsights />
-            </TradingGatewayProvider>
-          </UserBalanceProvider>
+          <ChatProvider>
+            <HangoutProvider>
+              <UserBalanceProvider>
+                <TradingGatewayProvider>
+                  <div className="flex min-h-screen flex-col">
+                    <SiteHeader />
+                    <main className="flex-1">
+                      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                      <Outlet />
+                    </main>
+                    <SiteFooter />
+                  </div>
+                  <AuthModal />
+                  <ChatDrawer />
+                  <PeerCallModal />
+                  <PremiumCallUpgradeModal />
+                  <HangoutSchedulingModal />
+                  <Toaster position="top-center" />
+                  <Analytics />
+                  <SpeedInsights />
+                </TradingGatewayProvider>
+              </UserBalanceProvider>
+            </HangoutProvider>
+          </ChatProvider>
         </AuthProvider>
       </GrowthBookAppProvider>
     </QueryClientProvider>

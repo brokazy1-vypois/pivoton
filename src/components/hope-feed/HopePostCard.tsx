@@ -27,6 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
 import { cn } from "@/lib/utils";
 import { deleteHopePost, updateHopePost } from "@/services/hope-posts";
 import type { HopeComment, HopePost, HopePostAttachment } from "@/types/hope-post";
@@ -52,6 +53,7 @@ interface HopePostCardProps {
   catalogLoading?: boolean;
   comments: HopeComment[];
   isActive: boolean;
+  isFocused?: boolean;
   currentUserId?: string | null;
   onPostUpdated: (post: HopePost) => void;
   onPostDeleted: (postId: string) => void;
@@ -68,6 +70,7 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     catalogLoading,
     comments,
     isActive,
+    isFocused = false,
     currentUserId,
     onPostUpdated,
     onPostDeleted,
@@ -151,21 +154,27 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     <>
       <article
         ref={ref}
+        id={`post-${post.id}`}
         data-post-id={post.id}
         data-user-id={post.user_id}
         className={cn(
           "panel relative overflow-hidden scroll-mt-28 p-7 transition-all duration-300",
           isActive && "ring-1 ring-primary/30",
+          isFocused && "ring-2 ring-primary/70 shadow-lg shadow-primary/10",
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs font-semibold">
-              {avatar}
-            </span>
+            <UserProfileLink userId={post.user_id} className="hover:text-inherit">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs font-semibold transition-opacity hover:opacity-80">
+                {avatar}
+              </span>
+            </UserProfileLink>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{post.author_name}</span>
+                <UserProfileLink userId={post.user_id} className="text-sm font-medium">
+                  {post.author_name}
+                </UserProfileLink>
                 {post.job_role && (
                   <Badge variant="secondary" className="text-[10px]">
                     {post.job_role}

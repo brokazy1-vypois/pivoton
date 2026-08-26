@@ -8,6 +8,11 @@ export type MeetingConnectionStatus =
   | "fallback"
   | "error";
 
+export interface UseDailyMeetingOptions {
+  userName?: string;
+  callMode?: "audio" | "video";
+}
+
 interface UseDailyMeetingResult {
   status: MeetingConnectionStatus;
   error: string | null;
@@ -67,7 +72,12 @@ function attachLocalVideo(
   }
 }
 
-export function useDailyMeeting(roomUrl: string | null): UseDailyMeetingResult {
+export function useDailyMeeting(
+  roomUrl: string | null,
+  options?: UseDailyMeetingOptions,
+): UseDailyMeetingResult {
+  const callMode = options?.callMode ?? "video";
+  const userName = options?.userName ?? "Pivoton Member";
   const [status, setStatus] = useState<MeetingConnectionStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
@@ -141,18 +151,23 @@ export function useDailyMeeting(roomUrl: string | null): UseDailyMeetingResult {
         // Step 1: join without requiring camera/mic (avoids permission-block failures)
         await call.join({
           url: roomUrl,
-          userName: "Pivoton Member",
+          userName,
           startVideoOff: true,
           startAudioOff: true,
         });
 
         if (cancelled) return;
 
-        // Step 2: enable camera + mic after successful join
         try {
-          await call.startCamera({ videoSource: true, audioSource: true });
-          setAudioEnabled(true);
-          setVideoEnabled(true);
+          if (callMode === "audio") {
+            await call.startCamera({ videoSource: false, audioSource: true });
+            setAudioEnabled(true);
+            setVideoEnabled(false);
+          } else {
+            await call.startCamera({ videoSource: true, audioSource: true });
+            setAudioEnabled(true);
+            setVideoEnabled(true);
+          }
         } catch {
           setAudioEnabled(call.localAudio());
           setVideoEnabled(call.localVideo());
@@ -205,7 +220,7 @@ export function useDailyMeeting(roomUrl: string | null): UseDailyMeetingResult {
       cancelled = true;
       void endMeeting();
     };
-  }, [roomUrl, endMeeting]);
+  }, [roomUrl, endMeeting, callMode, userName]);
 
   const toggleAudio = useCallback(() => {
     const call = callRef.current;

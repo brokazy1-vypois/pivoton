@@ -1,15 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageCircle, Phone } from "lucide-react";
-import { toast } from "sonner";
 import { HopePostCard } from "@/components/hope-feed/HopePostCard";
+import { UserProfileActions } from "@/components/hope-feed/UserProfileActions";
+import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
 import { HopePostComposer } from "@/components/hope-feed/HopePostComposer";
 import { HopeImageMagnifierProvider } from "@/components/hope-feed/ImageCursorMagnifier";
+import { FeedSubNav, type FeedViewTab } from "@/components/hope-feed/FeedSubNav";
+import { ContactSearchView } from "@/components/hope-feed/ContactSearchView";
 import { useAuth } from "@/context/AuthContext";
 import { profileFromPost } from "@/data/seed-hope-posts";
 import { useFeedScrollSpy } from "@/hooks/useFeedScrollSpy";
 import { groupCommentsByPost } from "@/lib/comment-tree";
+import { cn } from "@/lib/utils";
 import { fetchErpInventory } from "@/lib/pivoton-erp";
 import {
   createHopePost,
@@ -18,7 +21,6 @@ import {
   readHopePostsFromLocalStorage,
 } from "@/services/hope-posts";
 import type { HopeComment, HopePost, HopePostAttachment, HopeUserProfile } from "@/types/hope-post";
-import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/feed")({
   head: () => ({
@@ -69,6 +71,7 @@ function Feed() {
   );
   const [isPosting, setIsPosting] = useState(false);
   const [layoutKey, setLayoutKey] = useState(0);
+  const [activeView, setActiveView] = useState<FeedViewTab>("feed");
 
   const catalogQuery = useQuery({
     queryKey: ["erp-inventory"],
@@ -198,65 +201,82 @@ function Feed() {
   };
 
   return (
-    <div className="mx-auto grid max-w-7xl grid-cols-12 gap-8 px-5 py-16">
-      {/* Left — scrollable feed stream (~8 cols) */}
-      <div className="col-span-12 lg:col-span-8">
-        <h1 className="text-4xl font-semibold sm:text-5xl">Hope feed</h1>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
-          Every post begins with an intention — "I want", "I hope". Replies branch off the trunk so
-          the whole conversation reads like a diagram, not a wall.
-        </p>
+    <div className="mx-auto max-w-7xl px-5 py-16">
+      <FeedSubNav activeTab={activeView} onTabChange={setActiveView} />
 
-        <HopeImageMagnifierProvider>
-          <HopePostComposer
-            userId={user?.id ?? null}
-            isAuthenticated={Boolean(user)}
-            isUuidUser={Boolean(user && isUuid(user.id))}
-            isPosting={isPosting}
-            catalog={catalog}
-            catalogLoading={catalogQuery.isLoading}
-            onRequireAuth={() => openAuthModal("Please sign in to post your hopes.")}
-            onSubmit={handlePost}
-          />
+      {activeView === "contact-search" ? (
+        <ContactSearchView
+          posts={posts}
+          commentsByPost={commentsByPost}
+          user={user}
+          isLoading={isLoading}
+        />
+      ) : (
+        <div className="grid grid-cols-12 gap-8">
+          {/* Left — scrollable feed stream (~8 cols) */}
+          <div className="col-span-12 lg:col-span-8">
+            <h1 className="text-4xl font-semibold sm:text-5xl">Hope feed</h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
+              Every post begins with an intention — "I want", "I hope". Replies branch off the trunk so
+              the whole conversation reads like a diagram, not a wall.
+            </p>
 
-          <div className="mt-10 space-y-6">
-            {isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading hopes…</p>
-            ) : posts.length === 0 ? (
-              <p className="panel p-6 text-sm text-muted-foreground">
-                No hopes posted yet. Be the first to share an intention.
-              </p>
-            ) : (
-              posts.map((post) => (
-                <HopePostCard
-                  key={post.id}
-                  post={post}
-                  catalog={catalog}
-                  catalogLoading={catalogQuery.isLoading}
-                  comments={commentsByPost[post.id] ?? []}
-                  ref={setPostRef(post.id)}
-                  isActive={post.id === activePostId}
-                  currentUserId={user?.id ?? null}
-                  onPostUpdated={handlePostUpdated}
-                  onPostDeleted={handlePostDeleted}
-                  onThreadLayoutChange={handleThreadLayoutChange}
-                  onCommentAdded={(c) => handleAddComment(post.id, c)}
-                  onCommentReplaced={(tempId, saved) => handleReplaceComment(post.id, tempId, saved)}
-                  onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
-                />
-              ))
-            )}
+            <HopeImageMagnifierProvider>
+              <HopePostComposer
+                userId={user?.id ?? null}
+                isAuthenticated={Boolean(user)}
+                isUuidUser={Boolean(user && isUuid(user.id))}
+                isPosting={isPosting}
+                catalog={catalog}
+                catalogLoading={catalogQuery.isLoading}
+                onRequireAuth={() => openAuthModal("Please sign in to post your hopes.")}
+                onSubmit={handlePost}
+              />
+
+              <div className="mt-10 space-y-6">
+                {isLoading ? (
+                  <p className="text-sm text-muted-foreground">Loading hopes…</p>
+                ) : posts.length === 0 ? (
+                  <p className="panel p-6 text-sm text-muted-foreground">
+                    No hopes posted yet. Be the first to share an intention.
+                  </p>
+                ) : (
+                  posts.map((post) => (
+                    <HopePostCard
+                      key={post.id}
+                      post={post}
+                      catalog={catalog}
+                      catalogLoading={catalogQuery.isLoading}
+                      comments={commentsByPost[post.id] ?? []}
+                      ref={setPostRef(post.id)}
+                      isActive={post.id === activePostId}
+                      currentUserId={user?.id ?? null}
+                      onPostUpdated={handlePostUpdated}
+                      onPostDeleted={handlePostDeleted}
+                      onThreadLayoutChange={handleThreadLayoutChange}
+                      onCommentAdded={(c) => handleAddComment(post.id, c)}
+                      onCommentReplaced={(tempId, saved) => handleReplaceComment(post.id, tempId, saved)}
+                      onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
+                    />
+                  ))
+                )}
+              </div>
+            </HopeImageMagnifierProvider>
           </div>
-        </HopeImageMagnifierProvider>
-      </div>
 
-      {/* Right — sticky sidebar (~4 cols) */}
-      <aside className="col-span-12 lg:col-span-4">
-        <div className="sticky top-24 h-fit space-y-6">
-          <FeedProfileCard profile={activeProfile} hopeCount={activePastHopes.length} />
-          <PastHopesCard hopes={activePastHopes} profileName={activeProfile?.fullName} />
+          {/* Right — sticky sidebar (~4 cols) */}
+          <aside className="col-span-12 lg:col-span-4">
+            <div className="sticky top-24 h-fit space-y-6">
+              <FeedProfileCard profile={activeProfile} hopeCount={activePastHopes.length} />
+              <PastHopesCard
+                hopes={activePastHopes}
+                profileName={activeProfile?.fullName}
+                userId={activeProfile?.id}
+              />
+            </div>
+          </aside>
         </div>
-      </aside>
+      )}
     </div>
   );
 }
@@ -281,33 +301,25 @@ function FeedProfileCard({
       key={profile.id}
       className="panel p-6 transition-all duration-300 animate-in fade-in-0 slide-in-from-right-2"
     >
-      <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+      <UserProfileLink userId={profile.id} className="flex items-center gap-3 hover:text-inherit">
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90">
           {profile.avatar}
         </span>
-        <div>
-          <h2 className="text-sm font-semibold">{profile.fullName}</h2>
-          <p className="text-xs text-muted-foreground">
+        <div className="min-w-0 text-left">
+          <h2 className="text-sm font-semibold transition-colors hover:text-primary">
+            {profile.fullName}
+          </h2>
+          <p className="text-xs text-muted-foreground transition-colors hover:text-primary/80">
             {profile.job_role} · {hopeCount} hopes logged
           </p>
         </div>
-      </div>
-      <div className="mt-5 grid gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => toast(`Messaging ${profile.fullName} coming soon`)}
-        >
-          <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Message
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => toast(`Calling ${profile.fullName} coming soon`)}
-        >
-          <Phone className="mr-1.5 h-3.5 w-3.5" /> Call
-        </Button>
-      </div>
+      </UserProfileLink>
+      <UserProfileActions
+        targetUserId={profile.id}
+        fullName={profile.fullName}
+        targetAvatar={profile.avatar}
+        className="mt-5 grid gap-2"
+      />
     </div>
   );
 }
@@ -315,9 +327,11 @@ function FeedProfileCard({
 function PastHopesCard({
   hopes,
   profileName,
+  userId,
 }: {
   hopes: HopePost[];
   profileName?: string;
+  userId?: string;
 }) {
   return (
     <div
@@ -327,18 +341,35 @@ function PastHopesCard({
       <h2 className="text-sm font-semibold">Past hopes</h2>
       {hopes.length === 0 ? (
         <p className="mt-4 text-xs text-muted-foreground">No posting history for this member.</p>
+      ) : !userId ? (
+        <p className="mt-4 text-xs text-muted-foreground">Scroll the feed to preview past hopes.</p>
       ) : (
         <ul className="custom-scrollbar mt-4 max-h-[60vh] space-y-3 overflow-y-auto pr-1 text-xs leading-relaxed text-muted-foreground">
           {hopes.map((hope) => {
             const status = formatHopeStatus(hope.hope_status);
+            const preview =
+              hope.content.length > 96 ? `${hope.content.slice(0, 96)}…` : hope.content;
+
             return (
               <li key={hope.id}>
-                {hope.content.length > 96 ? `${hope.content.slice(0, 96)}…` : hope.content}
-                {status ? (
-                  <span className="text-primary"> · {status}</span>
-                ) : (
-                  <span className="text-primary/70"> · {formatTimeAgo(hope.created_at)} ago</span>
-                )}
+                <Link
+                  to="/profile/$userId"
+                  params={{ userId }}
+                  search={{ postId: hope.id }}
+                  hash={`post-${hope.id}`}
+                  className={cn(
+                    "block cursor-pointer rounded-md px-1 -mx-1 py-0.5 transition-colors",
+                    "hover:text-foreground hover:underline hover:underline-offset-2",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  )}
+                >
+                  {preview}
+                  {status ? (
+                    <span className="text-primary"> · {status}</span>
+                  ) : (
+                    <span className="text-primary/70"> · {formatTimeAgo(hope.created_at)} ago</span>
+                  )}
+                </Link>
               </li>
             );
           })}

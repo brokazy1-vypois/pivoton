@@ -181,6 +181,8 @@ interface HoverMagnifierThumbnailProps {
   size?: number;
   className?: string;
   isActive?: boolean;
+  /** When true, image fills its parent instead of using fixed `size` pixels. */
+  fill?: boolean;
   onClick?: () => void;
   /** Standalone mode when no provider is mounted. */
   onPreviewChange?: (preview: CursorPreviewState | null) => void;
@@ -190,6 +192,7 @@ export function HoverMagnifierThumbnail({
   src,
   alt = "",
   size = 52,
+  fill = false,
   className,
   isActive: isActiveProp,
   onClick,
@@ -224,7 +227,8 @@ export function HoverMagnifierThumbnail({
     onPreviewChange?.(null);
   };
 
-  const handleClick = () => {
+  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    event.stopPropagation();
     magnifier?.hidePreview();
     onPreviewChange?.(null);
     onClick?.();
@@ -234,7 +238,10 @@ export function HoverMagnifierThumbnail({
 
   return (
     <div
-      className="relative shrink-0 cursor-zoom-in"
+      className={cn(
+        "relative cursor-zoom-in",
+        fill ? "h-full w-full min-h-0 min-w-0 overflow-hidden" : "shrink-0",
+      )}
       onMouseEnter={handleEnter}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
@@ -255,11 +262,13 @@ export function HoverMagnifierThumbnail({
         loading="lazy"
         draggable={false}
         className={cn(
-          "rounded-md border border-border/60 object-cover transition-[box-shadow,ring-color,transform] duration-200 ease-out",
-          isActive && "ring-2 ring-primary/50 shadow-lg shadow-primary/10",
+          "object-cover transition-[box-shadow,filter,transform] duration-300 ease-in-out",
+          fill ? "h-full w-full" : "rounded-md border border-border/60",
+          !fill && "transition-[box-shadow,ring-color,transform] duration-200 ease-out",
+          isActive && !fill && "ring-2 ring-primary/50 shadow-lg shadow-primary/10",
           className,
         )}
-        style={{ width: size, height: size }}
+        style={fill ? undefined : { width: size, height: size }}
       />
     </div>
   );

@@ -11,6 +11,7 @@ import {
   maxTreeDepth,
   trimTreeForCollapsed,
 } from "@/lib/comment-tree";
+import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
 import { createHopeComment } from "@/services/hope-posts";
 import type { CommentNode, HopeComment } from "@/types/hope-post";
 
@@ -109,12 +110,16 @@ function CommentHead({ node }: { node: CommentNode }) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold">
-        {avatar}
-      </span>
+      <UserProfileLink userId={node.user_id} className="hover:text-inherit">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold transition-opacity hover:opacity-80">
+          {avatar}
+        </span>
+      </UserProfileLink>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-medium">{node.author_name}</span>
+          <UserProfileLink userId={node.user_id} className="text-xs font-medium">
+            {node.author_name}
+          </UserProfileLink>
           {node.job_role && (
             <Badge variant="secondary" className="text-[9px]">
               {node.job_role}

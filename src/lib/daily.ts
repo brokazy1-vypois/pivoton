@@ -1,9 +1,15 @@
+import { createPeerCallRoomServer } from "@/lib/daily.server";
+
 const DAILY_API_BASE = "https://api.daily.co/v1";
 
-function getDailyApiKey(): string {
-  const key = import.meta.env.VITE_DAILY_API_KEY;
-  if (!key) throw new Error("VITE_DAILY_API_KEY is not configured");
-  return key;
+function readDailyApiKey(): string {
+  const meta = import.meta.env as Record<string, string | undefined>;
+  return (
+    meta.VITE_DAILY_API_KEY?.trim() ||
+    meta.DAILY_API_KEY?.trim() ||
+    meta.NEXT_PUBLIC_DAILY_API_KEY?.trim() ||
+    ""
+  );
 }
 
 function slugifyRoomName(name: string): string {
@@ -16,15 +22,22 @@ function slugifyRoomName(name: string): string {
 
 /** Optional persistent demo room — set VITE_DAILY_ROOM_URL in .env.local to skip API creation */
 export function getPersistentRoomUrl(): string | null {
-  const url = import.meta.env.VITE_DAILY_ROOM_URL;
-  return url?.trim() || null;
+  const meta = import.meta.env as Record<string, string | undefined>;
+  const url = meta.VITE_DAILY_ROOM_URL?.trim() || meta.NEXT_PUBLIC_DAILY_ROOM_URL?.trim();
+  return url || null;
 }
 
-export async function createDailyRoom(displayName: string): Promise<string> {
+async function createDailyRoomClient(displayName: string, videoEnabled = true): Promise<string> {
   const persistent = getPersistentRoomUrl();
   if (persistent) return persistent;
 
-  const apiKey = getDailyApiKey();
+  const apiKey = readDailyApiKey();
+  if (!apiKey) {
+    throw new Error(
+      "Daily.co API key is not configured. Set VITE_DAILY_API_KEY or DAILY_API_KEY in .env.local",
+    );
+  }
+
   const name = slugifyRoomName(displayName);
 
   const response = await fetch(`${DAILY_API_BASE}/rooms`, {
@@ -37,11 +50,11 @@ export async function createDailyRoom(displayName: string): Promise<string> {
       name,
       properties: {
         exp: Math.floor(Date.now() / 1000) + 7200,
-        enable_chat: true,
-        enable_screenshare: true,
-        start_video_off: true,
-        start_audio_off: true,
-        max_participants: 10,
+        enable_chat: false,
+        enable_screenshare: videoEnabled,
+        start_video_off: !videoEnabled,
+        start_audio_off: false,
+        max_participants: 2,
         enable_knocking: false,
         enable_prejoin_ui: false,
       },
@@ -55,4 +68,30 @@ export async function createDailyRoom(displayName: string): Promise<string> {
 
   const data = (await response.json()) as { url: string };
   return data.url;
+}
+
+export async function createDailyRoom(displayName: string): Promise<string> {
+  return createPeerCallRoom({ displayName, videoEnabled: true });
+}
+
+export async function createPeerCallRoom(input: {
+  displayName: string;
+  videoEnabled: boolean;
+}): Promise<string> {
+  const persistent = getPersistentRoomUrl();
+  if (persistent) return persistent;
+
+  try {
+    const result = await createPeerCallRoomServer({
+      data: {
+        displayName: input.displayName,
+        videoEnabled: input.videoEnabled,
+      },
+    });
+    if (result?.url) return result.url;
+  } catch {
+    // Fall back to direct client-side room creation below.
+  }
+
+  return createDailyRoomClient(input.displayName, input.videoEnabled);
 }

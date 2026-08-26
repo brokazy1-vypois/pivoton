@@ -63,6 +63,37 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Mapbox GL — ensure canvas fills the contact search container */
+.mapboxgl-map,
+.mapboxgl-canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.mapboxgl-ctrl-bottom-left,
+.mapboxgl-ctrl-bottom-right {
+  z-index: 2;
+}
+
+.mapboxgl-ctrl-group {
+  background: rgb(15 23 42 / 0.88) !important;
+  border: 1px solid rgb(51 65 85 / 0.5) !important;
+  backdrop-filter: blur(8px);
+}
+
+.mapboxgl-ctrl-group button {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.mapboxgl-ctrl-attrib {
+  background: rgb(7 11 20 / 0.75) !important;
+  color: rgb(148 163 184) !important;
+}
+
+.mapboxgl-ctrl-attrib a {
+  color: rgb(148 163 184) !important;
+}
+
 :root {
   --radius: 0.5rem;
 

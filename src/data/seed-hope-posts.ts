@@ -1,4 +1,5 @@
 import type { HopePost, HopeUserProfile } from "@/types/hope-post";
+import { enrichHopePostsWithGeo, DEFAULT_MAP_CENTER } from "@/lib/hope-geo";
 
 export const SEED_USERS: HopeUserProfile[] = [
   {
@@ -303,7 +304,8 @@ const SEED_ENTRIES: SeedEntry[] = [
 ];
 
 export function generateSeedHopePosts(): HopePost[] {
-  return SEED_ENTRIES.map(({ id, ...rest }) => ({ id, ...rest }));
+  const posts = SEED_ENTRIES.map(({ id, ...rest }) => ({ id, ...rest }));
+  return enrichHopePostsWithGeo(posts, DEFAULT_MAP_CENTER);
 }
 
 export function getSeedUserProfile(userId: string): HopeUserProfile | null {

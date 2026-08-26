@@ -67,3 +67,22 @@ export function isAlpacaConfigured(): boolean {
 export function isAlpacaOAuthConfigured(): boolean {
   return Boolean(getAlpacaOAuthClientId() && getAlpacaOAuthClientSecret());
 }
+
+export function getGoogleOAuthClientId(): string {
+  return getServerEnv("NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_ID");
+}
+
+export function getGoogleOAuthClientSecret(): string {
+  return getServerEnv("GOOGLE_OAUTH_CLIENT_SECRET");
+}
+
+export function getGoogleOAuthRedirectUri(): string {
+  return (
+    getServerEnv("NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URI", "GOOGLE_OAUTH_REDIRECT_URI") ||
+    "http://localhost:8080/api/auth/google/callback"
+  );
+}
+
+export function isGoogleCalendarOAuthConfigured(): boolean {
+  return Boolean(getGoogleOAuthClientId() && getGoogleOAuthClientSecret());
+}

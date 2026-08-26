@@ -27,6 +27,10 @@ export interface HopePost {
   marketplace_links?: string[];
   /** Legacy seed thumbnails — derived from attachments when present. */
   image_urls?: string[];
+  /** Geo pin for Contact Search map (optional). */
+  latitude?: number | null;
+  longitude?: number | null;
+  location_label?: string | null;
 }
 
 export interface HopeComment {

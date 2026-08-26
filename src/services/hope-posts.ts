@@ -375,6 +375,9 @@ function mapRow(row: Record<string, unknown>): HopePost {
     marketplace_link: row.marketplace_link ? String(row.marketplace_link) : null,
     marketplace_links: parseMarketplaceLinksFromRow(row),
     image_urls,
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
+    location_label: row.location_label ? String(row.location_label) : null,
   };
 }
 
@@ -492,7 +495,7 @@ export async function seedHopePostsIfEmpty(): Promise<void> {
 }
 
 const HOPE_POSTS_FULL_SELECT =
-  "id, user_id, author_name, author_avatar, job_role, content, likes_count, created_at, edited_at, hope_status, attachments, marketplace_link, marketplace_links";
+  "id, user_id, author_name, author_avatar, job_role, content, likes_count, created_at, edited_at, hope_status, attachments, marketplace_link, marketplace_links, latitude, longitude, location_label";
 
 async function fetchHopePostsFromSupabase(
   supabase: NonNullable<ReturnType<typeof getSupabase>>,
@@ -577,8 +580,28 @@ export async function fetchHopePosts(): Promise<HopePost[]> {
 }
 
 export async function fetchUserHopePosts(userId: string): Promise<HopePost[]> {
+  const supabase = getSupabase();
+
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("hope_posts")
+      .select(HOPE_POSTS_FULL_SELECT)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      const remote = data.map(mapRow);
+      const local = readLocalPosts().filter((post) => post.user_id === userId);
+      const pending = readPendingPosts().filter((post) => post.user_id === userId);
+      const merged = mergePosts(remote, [...local, ...pending]).filter(
+        (post) => post.user_id === userId,
+      );
+      return sortPosts(enrichHopePostsWithMedia(merged).map((post) => normalizeHopePost(post)));
+    }
+  }
+
   const all = await fetchHopePosts();
-  return all.filter((p) => p.user_id === userId);
+  return all.filter((post) => post.user_id === userId);
 }
 
 export async function fetchHopeComments(): Promise<HopeComment[]> {
