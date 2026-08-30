@@ -12,6 +12,7 @@ import {
   trimTreeForCollapsed,
 } from "@/lib/comment-tree";
 import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
+import { UserAvatar } from "@/components/profile/UserAvatar";
 import { createHopeComment } from "@/services/hope-posts";
 import type { CommentNode, HopeComment } from "@/types/hope-post";
 
@@ -111,9 +112,7 @@ function CommentHead({ node }: { node: CommentNode }) {
   return (
     <div className="flex items-center gap-2">
       <UserProfileLink userId={node.user_id} className="hover:text-inherit">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold transition-opacity hover:opacity-80">
-          {avatar}
-        </span>
+        <UserAvatar userId={node.user_id} initials={avatar} className="h-7 w-7 text-[10px]" />
       </UserProfileLink>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">

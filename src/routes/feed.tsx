@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { HopePostCard } from "@/components/hope-feed/HopePostCard";
 import { UserProfileActions } from "@/components/hope-feed/UserProfileActions";
 import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
+import { UserAvatar } from "@/components/profile/UserAvatar";
 import { HopePostComposer } from "@/components/hope-feed/HopePostComposer";
 import { HopeImageMagnifierProvider } from "@/components/hope-feed/ImageCursorMagnifier";
 import { FeedSubNav, type FeedViewTab } from "@/components/hope-feed/FeedSubNav";
@@ -20,6 +21,8 @@ import {
   fetchHopePosts,
   readHopePostsFromLocalStorage,
 } from "@/services/hope-posts";
+import { fetchGoalStatsForUsers } from "@/services/hope-goals";
+import { formatGoalsCompletedLabel, formatHopesLoggedLabel } from "@/lib/goal-stats";
 import type { HopeComment, HopePost, HopePostAttachment, HopeUserProfile } from "@/types/hope-post";
 
 export const Route = createFileRoute("/feed")({
@@ -104,6 +107,17 @@ function Feed() {
       .filter((p) => p.user_id === activePost.user_id)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [posts, activePost]);
+
+  const authorIds = useMemo(() => [...new Set(posts.map((post) => post.user_id))], [posts]);
+
+  const goalStatsQuery = useQuery({
+    queryKey: ["user-goal-stats", authorIds.slice().sort().join(",")],
+    queryFn: () => fetchGoalStatsForUsers(authorIds),
+    enabled: authorIds.length > 0,
+    staleTime: 30_000,
+  });
+
+  const goalStatsByUser = goalStatsQuery.data ?? {};
 
   const loadPosts = useCallback(async () => {
     setIsLoading(true);
@@ -267,7 +281,14 @@ function Feed() {
           {/* Right — sticky sidebar (~4 cols) */}
           <aside className="col-span-12 lg:col-span-4">
             <div className="sticky top-24 h-fit space-y-6">
-              <FeedProfileCard profile={activeProfile} hopeCount={activePastHopes.length} />
+              <FeedProfileCard
+                profile={activeProfile}
+                hopeCount={activePastHopes.length}
+                {...(activeProfile &&
+                typeof goalStatsByUser[activeProfile.id]?.completed === "number"
+                  ? { goalsCompletedCount: goalStatsByUser[activeProfile.id]!.completed }
+                  : {})}
+              />
               <PastHopesCard
                 hopes={activePastHopes}
                 profileName={activeProfile?.fullName}
@@ -284,9 +305,11 @@ function Feed() {
 function FeedProfileCard({
   profile,
   hopeCount,
+  goalsCompletedCount,
 }: {
   profile: HopeUserProfile | null;
   hopeCount: number;
+  goalsCompletedCount?: number;
 }) {
   if (!profile) {
     return (
@@ -302,15 +325,19 @@ function FeedProfileCard({
       className="panel p-6 transition-all duration-300 animate-in fade-in-0 slide-in-from-right-2"
     >
       <UserProfileLink userId={profile.id} className="flex items-center gap-3 hover:text-inherit">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90">
-          {profile.avatar}
-        </span>
+        <UserAvatar userId={profile.id} initials={profile.avatar} className="h-10 w-10 text-sm" />
         <div className="min-w-0 text-left">
           <h2 className="text-sm font-semibold transition-colors hover:text-primary">
             {profile.fullName}
           </h2>
           <p className="text-xs text-muted-foreground transition-colors hover:text-primary/80">
-            {profile.job_role} · {hopeCount} hopes logged
+            {profile.job_role} · {formatHopesLoggedLabel(hopeCount)}
+            {typeof goalsCompletedCount === "number" ? (
+              <>
+                {" · "}
+                {formatGoalsCompletedLabel(goalsCompletedCount)}
+              </>
+            ) : null}
           </p>
         </div>
       </UserProfileLink>

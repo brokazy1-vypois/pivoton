@@ -24,6 +24,7 @@ import { HangoutSchedulingModal } from "@/components/hangout/HangoutSchedulingMo
 import { PeerCallModal } from "@/components/chat/PeerCallModal";
 import { PremiumCallUpgradeModal } from "@/components/chat/PremiumCallUpgradeModal";
 import { AuthProvider } from "@/context/AuthContext";
+import { ProfileAvatarProvider } from "@/context/ProfileAvatarContext";
 import { UserBalanceProvider } from "@/context/UserBalanceContext";
 import { TradingGatewayProvider } from "@/context/TradingGatewayContext";
 import { AuthModal } from "@/components/auth/AuthModal";
@@ -140,6 +141,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <GrowthBookAppProvider>
         <AuthProvider>
+          <ProfileAvatarProvider>
           <ChatProvider>
             <HangoutProvider>
               <UserBalanceProvider>
@@ -164,6 +166,7 @@ function RootComponent() {
               </UserBalanceProvider>
             </HangoutProvider>
           </ChatProvider>
+          </ProfileAvatarProvider>
         </AuthProvider>
       </GrowthBookAppProvider>
     </QueryClientProvider>

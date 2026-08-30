@@ -5,5 +5,6 @@ export interface UserProfileView extends HopeUserProfile {
   handle: string;
   joinDate: string | null;
   hopeCount: number;
+  goalsCompletedCount?: number;
   avatarMedia?: ProfileAvatarMedia | null;
 }

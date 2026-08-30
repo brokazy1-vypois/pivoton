@@ -20,8 +20,13 @@ import {
   type ProfileAvatarMedia,
   type ProfileAvatarMediaType,
 } from "@/lib/profile-avatar-media";
-import { saveUserProfileAvatarMedia } from "@/services/profile-avatar";
+import { provisionProfileAvatarStorageServer } from "@/lib/profile-avatar.server";
+import { saveUserProfileAvatarMedia, resolveAvaturnGlbStorageUrl } from "@/services/profile-avatar";
 import { upsertUserAvatarGlb } from "@/services/user-map-profiles";
+import { renderGlbAnimatedAvatar } from "@/lib/avaturn-animated-avatar";
+import { defaultAvatarCrop } from "@/lib/profile-avatar-media";
+import { useProfileAvatar } from "@/context/ProfileAvatarContext";
+import type { AvaturnExportResult } from "@/lib/avaturn-env";
 
 interface ProfileAvatarEditModalProps {
   open: boolean;
@@ -62,12 +67,15 @@ export function ProfileAvatarEditModal({
   onSaved,
   onMediaSaved,
 }: ProfileAvatarEditModalProps) {
+  const { getAvatarMedia, publishAvatarMedia } = useProfileAvatar();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avaturnOpen, setAvaturnOpen] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [pendingMediaType, setPendingMediaType] = useState<ProfileAvatarMediaType | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const displayedMedia = getAvatarMedia(userId) ?? avatarMedia;
 
   const handlePickFile = () => fileInputRef.current?.click();
 
@@ -118,6 +126,7 @@ export function ProfileAvatarEditModal({
       });
 
       onMediaSaved?.(media);
+      publishAvatarMedia(userId, media);
       setCropOpen(false);
       setPendingFile(null);
       setPendingMediaType(null);
@@ -130,20 +139,75 @@ export function ProfileAvatarEditModal({
     }
   };
 
-  const handleExport = async (glbUrl: string) => {
+  const handleAvaturnExport = async (exportResult: AvaturnExportResult) => {
+    setAvaturnOpen(false);
     setSaving(true);
+    const toastId = toast.loading("Rendering animated avatar…");
     try {
+      try {
+        await provisionProfileAvatarStorageServer();
+      } catch {
+        // Server bucket provisioning requires SUPABASE_SERVICE_ROLE_KEY.
+      }
+
+      const animated = await renderGlbAnimatedAvatar(exportResult.url);
+
+      publishAvatarMedia(userId, {
+        avatarImageUrl: URL.createObjectURL(
+          animated.mimeType.startsWith("video/") ? animated.video : animated.poster,
+        ),
+        avatarMediaType: animated.mimeType.startsWith("video/") ? "video" : "image",
+        avatarCrop: null,
+      });
+
+      const posterFile = new File([animated.poster], "avaturn-poster.png", {
+        type: "image/png",
+      });
+      const posterSaved = await saveUserProfileAvatarMedia({
+        userId,
+        fullName,
+        avatar,
+        file: posterFile,
+        mediaType: "image",
+        crop: null,
+      });
+
+      const isVideo = animated.mimeType.startsWith("video/");
+      const animatedFile = new File(
+        [animated.video],
+        isVideo ? "avaturn-avatar.webm" : "avaturn-avatar.png",
+        { type: animated.mimeType },
+      );
+      const media = await saveUserProfileAvatarMedia({
+        userId,
+        fullName,
+        avatar,
+        file: animatedFile,
+        mediaType: isVideo ? "video" : "image",
+        crop: isVideo
+          ? { ...defaultAvatarCrop(), posterUrl: posterSaved.avatarImageUrl }
+          : null,
+      });
+      publishAvatarMedia(userId, media);
+      onMediaSaved?.(media);
+
+      const avatarGlbUrl = await resolveAvaturnGlbStorageUrl(exportResult, userId);
       await upsertUserAvatarGlb({
         userId,
-        avatarGlbUrl: glbUrl,
+        avatarGlbUrl,
         fullName,
         avatar,
       });
-      onSaved?.(glbUrl);
-      toast.success("3D avatar saved — it will appear on the Contact Search map.");
-      onOpenChange(false);
-    } catch {
-      toast.error("Could not save your 3D avatar. Please try again.");
+      onSaved?.(avatarGlbUrl);
+
+      toast.success("3D avatar saved — animated profile photo updated.", { id: toastId });
+      setAvaturnOpen(false);
+      onOpenChange(true);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not save your 3D avatar. Please try again.",
+        { id: toastId },
+      );
     } finally {
       setSaving(false);
     }
@@ -178,9 +242,9 @@ export function ProfileAvatarEditModal({
             >
               <ProfileAvatarDisplay
                 initials={avatar}
-                avatarImageUrl={avatarMedia?.avatarImageUrl}
-                avatarMediaType={avatarMedia?.avatarMediaType}
-                avatarCrop={avatarMedia?.avatarCrop}
+                avatarImageUrl={displayedMedia?.avatarImageUrl}
+                avatarMediaType={displayedMedia?.avatarMediaType}
+                avatarCrop={displayedMedia?.avatarCrop}
                 className="h-20 w-20 text-xl"
               />
               <span className="absolute inset-0 grid place-items-center rounded-full bg-black/0 transition group-hover:bg-black/35">
@@ -202,7 +266,10 @@ export function ProfileAvatarEditModal({
             <Button
               type="button"
               className="w-full"
-              onClick={() => setAvaturnOpen(true)}
+              onClick={() => {
+                onOpenChange(false);
+                setAvaturnOpen(true);
+              }}
               disabled={saving}
             >
               {saving ? (
@@ -238,8 +305,14 @@ export function ProfileAvatarEditModal({
 
       <AvaturnAvatarModal
         open={avaturnOpen}
-        onOpenChange={setAvaturnOpen}
-        onExport={handleExport}
+        onOpenChange={(next) => {
+          setAvaturnOpen(next);
+          if (!next && !saving) {
+            onOpenChange(true);
+          }
+        }}
+        userId={userId}
+        onExport={(result) => void handleAvaturnExport(result)}
       />
     </>
   );
@@ -265,6 +338,8 @@ export function ProfileAvatarEditTrigger({
   onMediaSaved,
 }: ProfileAvatarEditTriggerProps) {
   const [open, setOpen] = useState(false);
+  const { getAvatarMedia } = useProfileAvatar();
+  const displayedMedia = getAvatarMedia(userId) ?? avatarMedia;
 
   return (
     <>
@@ -276,9 +351,9 @@ export function ProfileAvatarEditTrigger({
       >
         <ProfileAvatarDisplay
           initials={avatar}
-          avatarImageUrl={avatarMedia?.avatarImageUrl}
-          avatarMediaType={avatarMedia?.avatarMediaType}
-          avatarCrop={avatarMedia?.avatarCrop}
+          avatarImageUrl={displayedMedia?.avatarImageUrl}
+          avatarMediaType={displayedMedia?.avatarMediaType}
+          avatarCrop={displayedMedia?.avatarCrop}
           className="h-16 w-16 text-lg"
         />
         <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border border-background bg-surface-2 text-foreground shadow-sm transition group-hover:bg-primary group-hover:text-primary-foreground">

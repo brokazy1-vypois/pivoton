@@ -37,7 +37,9 @@ values (
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'text/plain',
     'application/zip',
-    'application/x-zip-compressed'
+    'application/x-zip-compressed',
+    'model/gltf-binary',
+    'application/octet-stream'
   ]
 )
 on conflict (id) do update set

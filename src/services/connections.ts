@@ -125,7 +125,7 @@ export async function fetchConnectionBetween(
 ): Promise<UserConnection | null> {
   if (currentUserId === targetUserId) return null;
 
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured) {
     const remote = await fetchSupabaseConnectionBetween(currentUserId, targetUserId);
     if (remote) return remote;
   }
@@ -138,7 +138,7 @@ export async function fetchConnectionsForUser(userId: string): Promise<UserConne
     (connection) => connection.requester_id === userId || connection.addressee_id === userId,
   );
 
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured) {
     const remote = await fetchSupabaseConnectionsForUser(userId);
     const merged = [...remote];
 
@@ -260,7 +260,7 @@ export async function sendConnectionRequest(
     updated_at: now,
   };
 
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured) {
     const saved = await upsertSupabaseConnection(draft);
     if (saved) return saved;
   }
@@ -271,7 +271,7 @@ export async function sendConnectionRequest(
 export async function acceptConnectionRequest(connectionId: string): Promise<UserConnection | null> {
   const now = new Date().toISOString();
 
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured) {
     const supabase = getSupabase();
     if (supabase) {
       const {
@@ -302,7 +302,7 @@ export async function acceptConnectionRequest(connectionId: string): Promise<Use
 }
 
 export async function declineConnectionRequest(connectionId: string): Promise<void> {
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured) {
     const deleted = await deleteSupabaseConnection(connectionId);
     if (deleted) {
       deleteLocalConnection(connectionId);

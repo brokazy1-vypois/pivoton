@@ -173,7 +173,7 @@ export async function getOrCreateDirectConversation(
   }
 
   try {
-    if (isSupabaseConfigured()) {
+    if (isSupabaseConfigured) {
       const remote = await createSupabaseConversation(currentUser, targetUser);
       if (remote) return remote;
     }

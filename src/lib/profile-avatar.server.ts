@@ -11,6 +11,7 @@ const ALLOWED_AVATAR_MIME_TYPES = [
   "video/mp4",
   "video/quicktime",
   "video/webm",
+  "model/gltf-binary",
 ];
 
 function sanitizeFileName(name: string): string {

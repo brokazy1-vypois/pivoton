@@ -579,29 +579,31 @@ export async function fetchHopePosts(): Promise<HopePost[]> {
   return enriched;
 }
 
-export async function fetchUserHopePosts(userId: string): Promise<HopePost[]> {
-  const supabase = getSupabase();
+export async function fetchUserHopePosts(
+  userId: string,
+  options?: { authorName?: string | null },
+): Promise<HopePost[]> {
+  await seedHopePostsIfEmpty();
+  const all = await fetchHopePosts();
+  const targetUserId = userId.trim().toLowerCase();
 
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("hope_posts")
-      .select(HOPE_POSTS_FULL_SELECT)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
+  const byUserId = all.filter((post) => post.user_id.trim().toLowerCase() === targetUserId);
 
-    if (!error && data) {
-      const remote = data.map(mapRow);
-      const local = readLocalPosts().filter((post) => post.user_id === userId);
-      const pending = readPendingPosts().filter((post) => post.user_id === userId);
-      const merged = mergePosts(remote, [...local, ...pending]).filter(
-        (post) => post.user_id === userId,
-      );
-      return sortPosts(enrichHopePostsWithMedia(merged).map((post) => normalizeHopePost(post)));
+  let combined = byUserId;
+  const authorKey = options?.authorName?.trim().toLowerCase();
+  if (authorKey) {
+    const orphanPosts = all.filter(
+      (post) =>
+        post.user_id.trim().toLowerCase() !== targetUserId &&
+        post.author_name.trim().toLowerCase() === authorKey &&
+        (post.id.startsWith("local-") || !isUuid(post.user_id)),
+    );
+    if (orphanPosts.length > 0) {
+      combined = mergePosts(byUserId, orphanPosts);
     }
   }
 
-  const all = await fetchHopePosts();
-  return all.filter((post) => post.user_id === userId);
+  return sortPosts(enrichHopePostsWithMedia(combined).map((post) => normalizeHopePost(post)));
 }
 
 export async function fetchHopeComments(): Promise<HopeComment[]> {

@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/AuthContext";
+import { UserAvatar } from "@/components/profile/UserAvatar";
 
 export function UserMenu() {
   const { user, signOut } = useAuth();
@@ -20,10 +21,14 @@ export function UserMenu() {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground ring-2 ring-transparent transition hover:ring-primary/40"
+          className="flex h-9 w-9 items-center justify-center rounded-full ring-2 ring-transparent transition hover:ring-primary/40"
           aria-label="Open profile menu"
         >
-          {user.avatar ?? user.fullName.charAt(0)}
+          <UserAvatar
+            userId={user.id}
+            initials={user.avatar ?? user.fullName.charAt(0)}
+            className="h-9 w-9 text-xs"
+          />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">

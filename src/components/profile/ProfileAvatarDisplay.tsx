@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   defaultAvatarCrop,
   fitScaleForViewport,
+  isDefaultAvatarCrop,
   type ProfileAvatarCrop,
   type ProfileAvatarMediaType,
 } from "@/lib/profile-avatar-media";
@@ -27,6 +28,21 @@ export function ProfileAvatarDisplay({
   const containerRef = useRef<HTMLSpanElement>(null);
   const [containerSize, setContainerSize] = useState(64);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  const crop = avatarCrop ?? defaultAvatarCrop();
+  const posterUrl = crop.posterUrl ?? null;
+  const isVideo = avatarMediaType === "video" && !videoFailed;
+  const isGif = avatarMediaType === "gif";
+  const displayUrl =
+    isVideo || isGif ? avatarImageUrl : videoFailed && posterUrl ? posterUrl : avatarImageUrl;
+  const hasMedia = Boolean(displayUrl);
+  const useCropLayout = !isDefaultAvatarCrop(crop);
+
+  useEffect(() => {
+    setVideoFailed(false);
+    setNaturalSize({ width: 0, height: 0 });
+  }, [avatarImageUrl, avatarMediaType]);
 
   useEffect(() => {
     const node = containerRef.current;
@@ -40,8 +56,6 @@ export function ProfileAvatarDisplay({
     return () => observer.disconnect();
   }, []);
 
-  const crop = avatarCrop ?? defaultAvatarCrop();
-  const hasMedia = Boolean(avatarImageUrl);
   const fitScale =
     naturalSize.width && naturalSize.height
       ? fitScaleForViewport(naturalSize.width, naturalSize.height, containerSize)
@@ -51,52 +65,62 @@ export function ProfileAvatarDisplay({
   const drawHeight = naturalSize.height * displayScale;
   const ratio = containerSize / CROP_VIEWPORT;
 
-  const mediaStyle =
+  const cropMediaStyle =
     naturalSize.width && naturalSize.height
       ? {
           width: drawWidth,
           height: drawHeight,
           transform: `translate(calc(-50% + ${crop.offsetX * ratio}px), calc(-50% + ${crop.offsetY * ratio}px))`,
         }
-      : {
-          width: "100%",
-          height: "100%",
-          objectFit: "cover" as const,
-        };
+      : undefined;
+
+  const centeredMediaClass = useCropLayout
+    ? "absolute left-1/2 top-1/2 max-w-none select-none"
+    : "absolute inset-0 h-full w-full select-none object-cover object-center";
+
+  const onMediaMetrics = (width: number, height: number) => {
+    if (useCropLayout) {
+      setNaturalSize({ width, height });
+    }
+  };
 
   return (
     <span
       ref={containerRef}
       className={cn(
-        "relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-bold text-primary-foreground",
+        "relative block shrink-0 overflow-hidden rounded-full",
+        hasMedia
+          ? "bg-transparent ring-1 ring-border/40"
+          : "grid place-items-center bg-primary font-bold text-primary-foreground",
         className,
       )}
     >
       {hasMedia ? (
-        avatarMediaType === "video" ? (
+        isVideo ? (
           <video
-            src={avatarImageUrl!}
-            className="absolute left-1/2 top-1/2 max-w-none select-none"
-            style={mediaStyle}
+            key={displayUrl ?? "avatar-video"}
+            src={displayUrl!}
+            className={centeredMediaClass}
+            style={useCropLayout ? cropMediaStyle : undefined}
             autoPlay
             loop
             muted
             playsInline
             onLoadedMetadata={(event) => {
-              const video = event.currentTarget;
-              setNaturalSize({ width: video.videoWidth, height: video.videoHeight });
+              onMediaMetrics(event.currentTarget.videoWidth, event.currentTarget.videoHeight);
             }}
+            onError={() => setVideoFailed(true)}
           />
         ) : (
           <img
-            src={avatarImageUrl!}
+            key={displayUrl ?? "avatar-image"}
+            src={displayUrl!}
             alt=""
             draggable={false}
-            className="absolute left-1/2 top-1/2 max-w-none select-none"
-            style={mediaStyle}
+            className={centeredMediaClass}
+            style={useCropLayout ? cropMediaStyle : undefined}
             onLoad={(event) => {
-              const image = event.currentTarget;
-              setNaturalSize({ width: image.naturalWidth, height: image.naturalHeight });
+              onMediaMetrics(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
             }}
           />
         )

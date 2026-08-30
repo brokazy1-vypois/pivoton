@@ -9,9 +9,11 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "supabase:setup-avatars": "node scripts/provision-supabase-avatar-storage.mjs"
   },
   "dependencies": {
+    "@avaturn/sdk": "^1.1.4",
     "@daily-co/daily-js": "^0.91.0",
     "@daily-co/daily-react": "^0.26.0",
     "@google/genai": "^2.16.0",
@@ -58,6 +60,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
+    "framer-motion": "^13.1.1",
     "input-otp": "^1.4.2",
     "jotai": "^2.20.2",
     "lightweight-charts": "^5.2.1",

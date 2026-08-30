@@ -1,25 +1,74 @@
-/** Resolve server-side secrets from Vite/Nitro env (NEXT_PUBLIC_, VITE_, or bare keys). */
-export function getServerEnv(key: string, ...fallbackKeys: string[]): string {
-  const keys = [key, ...fallbackKeys];
-  const meta = import.meta.env as Record<string, string | undefined>;
+/**
+ * Resolve server-side secrets from process env and Vite-inlined import.meta.env.
+ * Vite only replaces *static* import.meta.env.KEY accesses — not dynamic meta[key].
+ */
+function fromProcess(name: string): string {
+  if (typeof process === "undefined" || !process.env) return "";
+  return process.env[name]?.trim() ?? "";
+}
 
-  for (const name of keys) {
-    const fromMeta = meta[name]?.trim();
-    if (fromMeta) return fromMeta;
+/** Static import.meta.env reads so Vite/Nitro can inline values from .env.local at build/dev time. */
+function fromVite(name: string): string {
+  switch (name) {
+    case "VITE_TWELVE_DATA_API_KEY":
+      return import.meta.env.VITE_TWELVE_DATA_API_KEY?.trim() ?? "";
+    case "TWELVE_DATA_API_KEY":
+      return import.meta.env.TWELVE_DATA_API_KEY?.trim() ?? "";
+    case "VITE_GEMINI_API_KEY":
+      return import.meta.env.VITE_GEMINI_API_KEY?.trim() ?? "";
+    case "GEMINI_API_KEY":
+      return import.meta.env.GEMINI_API_KEY?.trim() ?? "";
+    case "ALPACA_API_KEY_ID":
+      return import.meta.env.ALPACA_API_KEY_ID?.trim() ?? "";
+    case "ALPACA_API_SECRET_KEY":
+      return import.meta.env.ALPACA_API_SECRET_KEY?.trim() ?? "";
+    case "ALPACA_PAPER_BASE_URL":
+      return import.meta.env.ALPACA_PAPER_BASE_URL?.trim() ?? "";
+    case "ALPACA_BASE_URL":
+      return import.meta.env.ALPACA_BASE_URL?.trim() ?? "";
+    case "ALPACA_DATA_URL":
+      return import.meta.env.ALPACA_DATA_URL?.trim() ?? "";
+    case "NEXT_PUBLIC_ALPACA_OAUTH_CLIENT_ID":
+      return import.meta.env.NEXT_PUBLIC_ALPACA_OAUTH_CLIENT_ID?.trim() ?? "";
+    case "ALPACA_OAUTH_CLIENT_ID":
+      return import.meta.env.ALPACA_OAUTH_CLIENT_ID?.trim() ?? "";
+    case "ALPACA_OAUTH_CLIENT_SECRET":
+      return import.meta.env.ALPACA_OAUTH_CLIENT_SECRET?.trim() ?? "";
+    case "NEXT_PUBLIC_ALPACA_REDIRECT_URI":
+      return import.meta.env.NEXT_PUBLIC_ALPACA_REDIRECT_URI?.trim() ?? "";
+    case "ALPACA_REDIRECT_URI":
+      return import.meta.env.ALPACA_REDIRECT_URI?.trim() ?? "";
+    case "NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID":
+      return import.meta.env.NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
+    case "GOOGLE_OAUTH_CLIENT_ID":
+      return import.meta.env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
+    case "GOOGLE_OAUTH_CLIENT_SECRET":
+      return import.meta.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
+    case "NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URI":
+      return import.meta.env.NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
+    case "GOOGLE_OAUTH_REDIRECT_URI":
+      return import.meta.env.GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
+    default:
+      return "";
+  }
+}
+
+export function getServerEnv(key: string, ...fallbackKeys: string[]): string {
+  for (const name of [key, ...fallbackKeys]) {
+    const fromProc = fromProcess(name);
+    if (fromProc) return fromProc;
   }
 
-  if (typeof process !== "undefined" && process.env) {
-    for (const name of keys) {
-      const fromProcess = process.env[name]?.trim();
-      if (fromProcess) return fromProcess;
-    }
+  for (const name of [key, ...fallbackKeys]) {
+    const fromMeta = fromVite(name);
+    if (fromMeta) return fromMeta;
   }
 
   return "";
 }
 
 export function getTwelveDataApiKey(): string {
-  return getServerEnv("TWELVE_DATA_API_KEY");
+  return getServerEnv("TWELVE_DATA_API_KEY", "VITE_TWELVE_DATA_API_KEY");
 }
 
 export function getGeminiApiKey(): string {

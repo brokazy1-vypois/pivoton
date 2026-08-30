@@ -1,18 +1,34 @@
 import {
   ensurePostAttachmentsBucket,
   getPostAttachmentsBucketName,
+  isStorageBucketError,
   parseStorageUploadError,
   resetPostAttachmentsBucketCache,
   STORAGE_BUCKET_SETUP_HINT,
   StorageBucketSetupError,
 } from "@/lib/supabase-storage-bucket";
-import { uploadProfileAvatarServer } from "@/lib/profile-avatar.server";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { uploadProfileAvatarServer } from "@/lib/profile-avatar.server";
+import type { AvaturnExportResult } from "@/lib/avaturn-env";
 import type { ProfileAvatarCrop, ProfileAvatarMedia, ProfileAvatarMediaType } from "@/lib/profile-avatar-media";
 import { fileToBase64, fileToDataUrl } from "@/services/hope-post-attachments";
 
 const LOCAL_AVATAR_MEDIA_KEY = "pivoton-profile-avatar-media";
 const UPLOAD_TIMEOUT_MS = 60_000;
+
+export function readProfileAvatarMediaCache(): Record<string, ProfileAvatarMedia> {
+  return readLocalAvatarMedia();
+}
+
+export function writeProfileAvatarMediaCacheEntry(
+  userId: string,
+  media: ProfileAvatarMedia,
+): ProfileAvatarMedia {
+  const local = readLocalAvatarMedia();
+  local[userId] = media;
+  writeLocalAvatarMedia(local);
+  return media;
+}
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
@@ -42,7 +58,8 @@ function parseCrop(value: unknown): ProfileAvatarCrop | null {
   if (!Number.isFinite(scale) || !Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
     return null;
   }
-  return { scale, offsetX, offsetY };
+  const posterUrl = typeof row.posterUrl === "string" ? row.posterUrl : null;
+  return { scale, offsetX, offsetY, posterUrl };
 }
 
 function parseMediaType(value: unknown): ProfileAvatarMediaType | null {
@@ -159,10 +176,93 @@ async function uploadAvatarFile(userId: string, file: File): Promise<string> {
 
     return await uploadViaClientStorage(file, userId);
   } catch (error) {
-    if (error instanceof StorageBucketSetupError) {
-      throw new Error(bucketSetupMessage());
+    if (error instanceof StorageBucketSetupError || isStorageBucketError(error)) {
+      console.warn("[Avatar] Storage bucket unavailable — using inline image fallback.", error);
+      return fileToDataUrl(file);
     }
     throw error instanceof Error ? error : new Error("Avatar upload failed.");
+  }
+}
+
+async function uploadAvaturnGlbFile(userId: string, file: File): Promise<string> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    return URL.createObjectURL(file);
+  }
+
+  try {
+    const bucketName = await ensurePostAttachmentsBucket(supabase);
+    const safeName = sanitizeFileName(file.name);
+    const path = `${userId}/avaturn-avatars/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+
+    const uploadPromise = supabase.storage.from(bucketName).upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: "model/gltf-binary",
+    });
+
+    const timeout = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Avatar upload timed out.")), UPLOAD_TIMEOUT_MS);
+    });
+
+    const { data, error } = await Promise.race([uploadPromise, timeout]);
+
+    if (error) {
+      const parsed = parseStorageUploadError(error);
+      if (parsed.isBucketError) {
+        resetPostAttachmentsBucketCache();
+        throw new StorageBucketSetupError(bucketName, bucketSetupMessage());
+      }
+      if (parsed.isPolicyError) {
+        throw new Error(
+          "Storage policy denied this upload. Run supabase/migrations/017_profile_avatar_storage.sql in Supabase, then sign out and back in.",
+        );
+      }
+      throw new Error(parsed.message);
+    }
+
+    const { data: publicUrl } = supabase.storage.from(bucketName).getPublicUrl(data.path);
+    return publicUrl.publicUrl;
+  } catch (error) {
+    if (error instanceof StorageBucketSetupError || isStorageBucketError(error)) {
+      console.warn("[Avatar] GLB storage unavailable — using session-local URL fallback.", error);
+      return URL.createObjectURL(file);
+    }
+    throw error instanceof Error ? error : new Error("Avatar upload failed.");
+  }
+}
+
+/** Persist Avaturn GLB export to Supabase Storage when needed, return storable URL. */
+export async function resolveAvaturnGlbStorageUrl(
+  exportResult: AvaturnExportResult,
+  userId: string,
+): Promise<string> {
+  if (exportResult.urlType === "httpURL" && exportResult.url.startsWith("http")) {
+    return exportResult.url;
+  }
+
+  const response = await fetch(exportResult.url);
+  if (!response.ok) {
+    throw new Error("Could not read exported avatar model.");
+  }
+
+  const blob = await response.blob();
+  const file = new File([blob], `avaturn-${exportResult.avatarId ?? Date.now()}.glb`, {
+    type: blob.type || "model/gltf-binary",
+  });
+
+  try {
+    const fromServer = await uploadViaServer(file, userId);
+    if (fromServer) return fromServer;
+  } catch (error) {
+    if (!isServerAdminMissingError(error)) throw error;
+  }
+
+  try {
+    return await uploadAvaturnGlbFile(userId, file);
+  } catch (error) {
+    console.warn("[Avatar] Could not persist GLB to storage.", error);
+    return URL.createObjectURL(file);
   }
 }
 
@@ -186,7 +286,7 @@ export async function saveUserProfileAvatarMedia(input: {
   writeLocalAvatarMedia(local);
 
   const supabase = getSupabase();
-  if (!supabase || !isSupabaseConfigured()) return media;
+  if (!supabase || !isSupabaseConfigured) return media;
 
   const payload: Record<string, unknown> = {
     user_id: input.userId,
@@ -200,11 +300,7 @@ export async function saveUserProfileAvatarMedia(input: {
 
   const { error } = await supabase.from("user_profiles").upsert(payload, { onConflict: "user_id" });
   if (error) {
-    throw new Error(
-      error.message.includes("avatar_image_url")
-        ? "Profile table is missing avatar columns. Run supabase/migrations/017_profile_avatar_storage.sql in Supabase SQL Editor."
-        : error.message,
-    );
+    console.warn("[Avatar] Could not sync avatar media to user_profiles.", error.message);
   }
 
   return media;

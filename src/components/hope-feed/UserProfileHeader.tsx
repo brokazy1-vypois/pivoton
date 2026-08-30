@@ -1,7 +1,9 @@
 import { formatJoinDate } from "@/lib/user-handle";
+import { formatGoalsCompletedLabel, formatHopesLoggedLabel } from "@/lib/goal-stats";
 import { ProfileAvatarDisplay } from "@/components/profile/ProfileAvatarDisplay";
 import { ProfileAvatarEditTrigger } from "@/components/profile/ProfileAvatarEditModal";
 import { UserProfileActions } from "@/components/hope-feed/UserProfileActions";
+import { useProfileAvatar } from "@/context/ProfileAvatarContext";
 import type { ProfileAvatarMedia } from "@/lib/profile-avatar-media";
 import type { UserProfileView } from "@/types/user-profile";
 
@@ -22,7 +24,8 @@ export function UserProfileHeader({
   onAvatarGlbSaved,
   onAvatarMediaSaved,
 }: UserProfileHeaderProps) {
-  const media = avatarMedia ?? profile.avatarMedia ?? null;
+  const { getAvatarMedia } = useProfileAvatar();
+  const media = getAvatarMedia(profile.id) ?? avatarMedia ?? profile.avatarMedia ?? null;
 
   return (
     <div className="panel p-8">
@@ -57,7 +60,13 @@ export function UserProfileHeader({
               {profile.job_role} · Joined {formatJoinDate(profile.joinDate)}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {profile.hopeCount} {profile.hopeCount === 1 ? "hope" : "hopes"} logged
+              {formatHopesLoggedLabel(profile.hopeCount)}
+              {typeof profile.goalsCompletedCount === "number" ? (
+                <>
+                  {" · "}
+                  {formatGoalsCompletedLabel(profile.goalsCompletedCount)}
+                </>
+              ) : null}
             </p>
           </div>
         </div>

@@ -185,28 +185,87 @@ export async function upsertUserAvatarGlb(input: {
 }): Promise<void> {
   const local = readLocalProfiles();
   const existing = local.find((item) => item.user_id === input.userId);
-  if (existing) {
-    const updated: UserMapProfile = {
-      ...existing,
-      avatar_glb_url: input.avatarGlbUrl,
-    };
-    writeLocalProfiles([updated, ...local.filter((item) => item.user_id !== input.userId)]);
-  }
+  const fallbackCenter = DEFAULT_MAP_CENTER;
+  const hasCoordinates =
+    existing != null &&
+    Number.isFinite(existing.latitude) &&
+    Number.isFinite(existing.longitude) &&
+    !(existing.latitude === 0 && existing.longitude === 0);
+
+  const updatedProfile: UserMapProfile = existing
+    ? {
+        ...existing,
+        avatar_glb_url: input.avatarGlbUrl,
+        full_name: input.fullName ?? existing.full_name,
+        avatar: input.avatar ?? existing.avatar,
+        latitude: hasCoordinates ? existing.latitude : fallbackCenter.latitude,
+        longitude: hasCoordinates ? existing.longitude : fallbackCenter.longitude,
+      }
+    : {
+        user_id: input.userId,
+        full_name: input.fullName ?? "",
+        avatar: input.avatar ?? "",
+        avatar_glb_url: input.avatarGlbUrl,
+        latitude: fallbackCenter.latitude,
+        longitude: fallbackCenter.longitude,
+        city: "San Francisco",
+        region: null,
+        address_line: null,
+      };
+  writeLocalProfiles([updatedProfile, ...local.filter((item) => item.user_id !== input.userId)]);
 
   const supabase = getSupabase();
-  if (!supabase || !isSupabaseConfigured()) return;
+  if (!supabase || !isSupabaseConfigured) return;
 
   const payload: Record<string, unknown> = {
     user_id: input.userId,
     avatar_glb_url: input.avatarGlbUrl,
     avatar_glb_updated_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+    latitude: updatedProfile.latitude,
+    longitude: updatedProfile.longitude,
   };
 
   if (input.fullName) payload.full_name = input.fullName;
   if (input.avatar) payload.avatar = input.avatar;
+  if (!hasCoordinates && !existing?.city) payload.city = updatedProfile.city;
 
-  await supabase.from("user_profiles").upsert(payload, { onConflict: "user_id" });
+  const { error } = await supabase.from("user_profiles").upsert(payload, { onConflict: "user_id" });
+  if (error) {
+    console.warn("[Avatar] Could not sync GLB URL to user_profiles.", error.message);
+  }
+}
+
+export async function fetchRegisteredUserProfile(
+  userId: string,
+): Promise<Pick<UserMapProfile, "user_id" | "full_name" | "avatar"> | null> {
+  const local = readLocalProfiles().find((item) => item.user_id === userId);
+  if (local?.full_name) {
+    return {
+      user_id: local.user_id,
+      full_name: local.full_name,
+      avatar: local.avatar,
+    };
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("user_profiles")
+    .select("user_id, full_name, avatar")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+
+  const fullName = data.full_name ? String(data.full_name) : "Member";
+
+  return {
+    user_id: String(data.user_id),
+    full_name: fullName,
+    avatar: String(data.avatar ?? ""),
+  };
 }
 
 export async function fetchUserAvatarGlb(userId: string): Promise<string | null> {
@@ -251,7 +310,7 @@ export async function upsertCurrentUserMapProfile(input: {
   writeLocalProfiles([profile, ...local]);
 
   const supabase = getSupabase();
-  if (!supabase || !isSupabaseConfigured()) return;
+  if (!supabase || !isSupabaseConfigured) return;
 
   await supabase.from("user_profiles").upsert(
     {

@@ -4,6 +4,8 @@ export interface ProfileAvatarCrop {
   scale: number;
   offsetX: number;
   offsetY: number;
+  /** Static PNG fallback when avatarImageUrl is a looping video. */
+  posterUrl?: string | null;
 }
 
 export interface ProfileAvatarMedia {
@@ -73,6 +75,10 @@ export async function validateProfileAvatarFile(file: File): Promise<ProfileAvat
 
 export function defaultAvatarCrop(): ProfileAvatarCrop {
   return { scale: 1, offsetX: 0, offsetY: 0 };
+}
+
+export function isDefaultAvatarCrop(crop: ProfileAvatarCrop): boolean {
+  return crop.scale === 1 && crop.offsetX === 0 && crop.offsetY === 0;
 }
 
 export function fitScaleForViewport(

@@ -3,6 +3,7 @@ import { Heart, MessageCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-rea
 import { toast } from "sonner";
 import { HopeAttachedProductsWidget } from "@/components/hope-feed/HopeAttachedProductsWidget";
 import { HopeCommentThread } from "@/components/hope-feed/HopeCommentThread";
+import { LogAsGoalButton } from "@/components/hope-feed/LogAsGoalButton";
 import { HopePostEditor } from "@/components/hope-feed/HopePostEditor";
 import {
   HopePostMediaRow,
@@ -28,9 +29,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
+import { UserAvatar } from "@/components/profile/UserAvatar";
 import { cn } from "@/lib/utils";
 import { deleteHopePost, updateHopePost } from "@/services/hope-posts";
 import type { HopeComment, HopePost, HopePostAttachment } from "@/types/hope-post";
+import type { GoalWithDetails } from "@/types/hope-goal";
 import type { ErpInventoryItem } from "@/types/erp";
 
 function formatTimeAgo(iso: string): string {
@@ -61,6 +64,9 @@ interface HopePostCardProps {
   onCommentAdded: (comment: HopeComment) => void;
   onCommentReplaced: (tempId: string, saved: HopeComment) => void;
   onCommentRemoved: (tempId: string) => void;
+  goalForPost?: GoalWithDetails | null;
+  onGoalConverted?: (goal: GoalWithDetails) => void;
+  onViewGoals?: () => void;
 }
 
 export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function HopePostCard(
@@ -78,6 +84,9 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     onCommentAdded,
     onCommentReplaced,
     onCommentRemoved,
+    goalForPost,
+    onGoalConverted,
+    onViewGoals,
   },
   ref,
 ) {
@@ -166,12 +175,10 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <UserProfileLink userId={post.user_id} className="hover:text-inherit">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs font-semibold transition-opacity hover:opacity-80">
-                {avatar}
-              </span>
+              <UserAvatar userId={post.user_id} initials={avatar} className="h-8 w-8 text-xs" />
             </UserProfileLink>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <UserProfileLink userId={post.user_id} className="text-sm font-medium">
                   {post.author_name}
                 </UserProfileLink>
@@ -246,7 +253,7 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
         )}
 
         {!isEditing && (
-          <div className="mt-5 flex gap-1">
+          <div className="mt-5 flex flex-wrap items-center gap-1">
             <Button variant="ghost" size="sm" className="text-muted-foreground">
               <Heart className="mr-1.5 h-3.5 w-3.5" /> {post.likes_count}
             </Button>
@@ -254,6 +261,14 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
               <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
               {replyCount > 0 ? `${replyCount} replies` : "Reply"}
             </Button>
+            <LogAsGoalButton
+              post={post}
+              currentUserId={currentUserId}
+              attachedProductNames={attachedProducts.map((product) => product.title)}
+              existingGoal={goalForPost}
+              onConverted={onGoalConverted}
+              onViewGoals={onViewGoals}
+            />
           </div>
         )}
 
