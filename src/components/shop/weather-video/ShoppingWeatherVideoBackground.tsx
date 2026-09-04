@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import {
   HTC_WEATHER_VIDEO_SRC,
@@ -9,6 +10,9 @@ import {
 } from "@/components/shop/weather-video/weather-video-playlist";
 import { useScrollWeatherTrigger } from "@/components/shop/weather-video/useScrollWeatherTrigger";
 import { useWeatherVideoPlayback } from "@/components/shop/weather-video/useWeatherVideoPlayback";
+
+/** Crops baked-in letterbox/pillarbox from the HTC capture so video fills the viewport. */
+const VIDEO_COVER_SCALE = 1.55;
 
 interface ShoppingWeatherVideoBackgroundProps {
   enabled?: boolean;
@@ -53,9 +57,12 @@ function WeatherVideoSlot({
   return (
     <video
       ref={videoRef}
-      className="absolute inset-0 h-full w-full object-cover"
+      className="pointer-events-none absolute left-1/2 top-1/2 min-h-full min-w-full object-cover"
       style={{
+        width: "100vw",
+        height: "100vh",
         opacity,
+        transform: `translate(-50%, -50%) scale(${VIDEO_COVER_SCALE})`,
         transition: `opacity ${WEATHER_CROSSFADE_MS}ms ease-in-out`,
       }}
       src={HTC_WEATHER_VIDEO_SRC}
@@ -70,7 +77,7 @@ function WeatherVideoSlot({
 }
 
 /**
- * HTC Sense 3.0 dual-video cross-fade using `public/videos/htc-weather-transition.mp4`.
+ * Full-viewport HTC weather video background (portaled to `document.body`).
  * Mode A: auto-advance segment every 10s when idle.
  * Mode B: scroll advances segment + resets idle timer.
  */
@@ -78,8 +85,13 @@ export function ShoppingWeatherVideoBackground({
   enabled = true,
   className,
 }: ShoppingWeatherVideoBackgroundProps) {
+  const [mounted, setMounted] = useState(false);
   const { slotOpacity, slotSceneIndex, advanceScene, resetIdleTimer, markVideoError, useFallback } =
     useWeatherVideoPlayback(enabled);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleScrollTrigger = useCallback(() => {
     advanceScene();
@@ -103,33 +115,34 @@ export function ShoppingWeatherVideoBackground({
     return () => link.remove();
   }, [enabled]);
 
-  if (!enabled) return null;
+  if (!enabled || !mounted) return null;
 
-  if (useFallback) {
-    return (
-      <div
-        aria-hidden
-        className={cn("pointer-events-none fixed inset-0 z-0", className)}
-        style={{
-          background: `radial-gradient(120% 80% at 50% 0%, #132035 0%, ${SHOP_WEATHER_BG} 55%, #070b14 100%)`,
-        }}
-      />
-    );
-  }
-
-  const slotA = WEATHER_VIDEO_SEGMENTS[slotSceneIndex[0] ?? 0]!;
-  const slotB = WEATHER_VIDEO_SEGMENTS[slotSceneIndex[1] ?? 0]!;
-
-  return (
+  const layer = useFallback ? (
     <div
       aria-hidden
-      className={cn("pointer-events-none fixed inset-0 z-0 overflow-hidden", className)}
+      className={cn(
+        "pointer-events-none fixed inset-0 -z-10 h-[100dvh] w-[100dvw] max-w-none",
+        className,
+      )}
+      style={{
+        background: `radial-gradient(120% 80% at 50% 0%, #132035 0%, ${SHOP_WEATHER_BG} 55%, #070b14 100%)`,
+      }}
+    />
+  ) : (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none fixed inset-0 -z-10 h-[100dvh] w-[100dvw] max-w-none overflow-hidden",
+        className,
+      )}
       style={{ backgroundColor: SHOP_WEATHER_BG }}
     >
-      <WeatherVideoSlot segment={slotA} opacity={slotOpacity[0]} onError={markVideoError} />
-      <WeatherVideoSlot segment={slotB} opacity={slotOpacity[1]} onError={markVideoError} />
+      <WeatherVideoSlot segment={WEATHER_VIDEO_SEGMENTS[slotSceneIndex[0] ?? 0]!} opacity={slotOpacity[0]} onError={markVideoError} />
+      <WeatherVideoSlot segment={WEATHER_VIDEO_SEGMENTS[slotSceneIndex[1] ?? 0]!} opacity={slotOpacity[1]} onError={markVideoError} />
 
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-[4px]" />
+      <div className="absolute inset-0 h-full w-full bg-slate-900/60 backdrop-blur-[4px]" />
     </div>
   );
+
+  return createPortal(layer, document.body);
 }
