@@ -3,10 +3,7 @@ import { negotiateGoalStepServer } from "@/lib/hope-goal-negotiate.server";
 import { verifyGoalStepProofServer } from "@/lib/hope-goal-verify.server";
 import { countCompletedGoals } from "@/lib/goal-stats";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import {
-  fileToDataUrl,
-  uploadHopePostAttachment,
-} from "@/services/hope-post-attachments";
+import { fileToDataUrl, uploadHopePostAttachment } from "@/services/hope-post-attachments";
 import type {
   AiGuidanceNote,
   ConvertHopePostToGoalInput,
@@ -65,6 +62,9 @@ function readLocalMilestones(): GoalMilestone[] {
 function writeLocalMilestones(milestones: GoalMilestone[]) {
   if (typeof window === "undefined") return;
   try {
+    for (const milestone of milestones) {
+      if (milestone.proof_url) writeProofUrlToCache(milestone.id, milestone.proof_url);
+    }
     localStorage.setItem(
       LOCAL_MILESTONES_KEY,
       JSON.stringify(milestones.map(slimMilestoneForLocalStorage)),
@@ -72,6 +72,135 @@ function writeLocalMilestones(milestones: GoalMilestone[]) {
   } catch {
     // Best-effort local cache only.
   }
+}
+
+const LOCAL_PROOF_URLS_KEY = "pivoton-goal-proof-urls";
+
+function readProofUrlCache(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(LOCAL_PROOF_URLS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeProofUrlCache(cache: Record<string, string>) {
+  if (typeof window === "undefined") return;
+  try {
+    if (Object.keys(cache).length === 0) {
+      localStorage.removeItem(LOCAL_PROOF_URLS_KEY);
+      return;
+    }
+    localStorage.setItem(LOCAL_PROOF_URLS_KEY, JSON.stringify(cache));
+  } catch {
+    // Best-effort inline proof cache.
+  }
+}
+
+function writeProofUrlToCache(milestoneId: string, url: string) {
+  if (!shouldOmitAttachmentFromLocalCache(url)) {
+    const cache = readProofUrlCache();
+    if (cache[milestoneId]) {
+      delete cache[milestoneId];
+      writeProofUrlCache(cache);
+    }
+    return;
+  }
+  writeProofUrlCache({ ...readProofUrlCache(), [milestoneId]: url });
+}
+
+/** Restore proof URLs stripped from milestone JSON or missing after remote fetch. */
+export function hydrateMilestoneProofs(milestones: GoalMilestone[]): GoalMilestone[] {
+  const cache = readProofUrlCache();
+  return milestones.map((milestone) => ({
+    ...milestone,
+    proof_url: milestone.proof_url ?? cache[milestone.id] ?? null,
+  }));
+}
+
+function milestoneProgressScore(milestone: GoalMilestone): number {
+  let score = 0;
+  if (milestone.proof_url) score += 2;
+  if (milestone.is_completed) score += 4;
+  if (milestone.verification_status === "verified") score += 8;
+  if (milestone.verification_status === "rejected") score += 1;
+  return score;
+}
+
+function mergeMilestoneRecord(a: GoalMilestone, b: GoalMilestone): GoalMilestone {
+  const primary = milestoneProgressScore(a) >= milestoneProgressScore(b) ? a : b;
+  const secondary = primary === a ? b : a;
+  const verification_status: StepVerificationStatus =
+    primary.verification_status === "verified" || secondary.verification_status === "verified"
+      ? "verified"
+      : primary.verification_status === "rejected" || secondary.verification_status === "rejected"
+        ? "rejected"
+        : (primary.verification_status ?? secondary.verification_status ?? "pending");
+
+  return {
+    ...primary,
+    proof_url: primary.proof_url ?? secondary.proof_url ?? null,
+    verification_status,
+    is_completed: primary.is_completed || secondary.is_completed,
+    completed_at: primary.completed_at ?? secondary.completed_at,
+    criteria: primary.criteria ?? secondary.criteria ?? primary.title,
+    title: primary.title || secondary.title,
+  };
+}
+
+function mergeMilestoneLists(remote: GoalMilestone[], local: GoalMilestone[]): GoalMilestone[] {
+  const merged = new Map<string, GoalMilestone>();
+  for (const milestone of remote) merged.set(milestone.id, milestone);
+  for (const milestone of local) {
+    const existing = merged.get(milestone.id);
+    merged.set(milestone.id, existing ? mergeMilestoneRecord(existing, milestone) : milestone);
+  }
+  return Array.from(merged.values());
+}
+
+function upsertLocalMilestone(milestone: GoalMilestone) {
+  const milestones = readLocalMilestones();
+  const index = milestones.findIndex((item) => item.id === milestone.id);
+  if (index >= 0) milestones[index] = mergeMilestoneRecord(milestones[index]!, milestone);
+  else milestones.push(milestone);
+  writeLocalMilestones(milestones);
+}
+
+async function loadMilestoneById(milestoneId: string): Promise<GoalMilestone | null> {
+  const cached = hydrateMilestoneProofs(readLocalMilestones()).find(
+    (item) => item.id === milestoneId,
+  );
+  if (cached) return cached;
+
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("goal_milestones")
+    .select(MILESTONE_FULL_SELECT)
+    .eq("id", milestoneId)
+    .maybeSingle();
+
+  if (error || !data) {
+    if (error && !isSchemaMismatchError(error.message)) {
+      throw new Error(error.message);
+    }
+    return null;
+  }
+
+  return hydrateMilestoneProofs([mapMilestoneRow(data as Record<string, unknown>)])[0] ?? null;
+}
+
+/** Keep local milestone cache aligned with in-session goal tracker updates. */
+export function syncGoalToLocalCache(goal: GoalWithDetails): void {
+  for (const milestone of goal.milestones) {
+    upsertLocalMilestone(milestone);
+  }
+  writeLocalGoals(
+    readLocalGoals().map((item) => (item.id === goal.id ? { ...item, status: goal.status } : item)),
+  );
 }
 
 function shouldOmitAttachmentFromLocalCache(url: string | null | undefined): boolean {
@@ -130,7 +259,8 @@ export function getStepChatUserFacingError(error: unknown): {
   if (isBrowserStorageQuotaError(error)) {
     return {
       tone: "warning",
-      message: "Browser storage is full. Your message was kept in this session — clear site data if this persists.",
+      message:
+        "Browser storage is full. Your message was kept in this session — clear site data if this persists.",
     };
   }
   return {
@@ -202,8 +332,7 @@ function readErrorMessage(error: unknown): string {
 
 const MILESTONE_FULL_SELECT =
   "id, goal_id, title, criteria, is_completed, completed_at, order_index, proof_url, verification_status";
-const MILESTONE_BASE_SELECT =
-  "id, goal_id, title, is_completed, completed_at, order_index";
+const MILESTONE_BASE_SELECT = "id, goal_id, title, is_completed, completed_at, order_index";
 
 async function fetchMilestonesForGoals(
   supabase: NonNullable<ReturnType<typeof getSupabase>>,
@@ -318,9 +447,8 @@ function assembleGoalDetails(
   const guidance =
     guidanceNotes
       .filter((item) => item.goal_id === goal.id)
-      .sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      )[0] ?? null;
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0] ??
+    null;
 
   return {
     ...goal,
@@ -403,14 +531,25 @@ export async function fetchUserGoalsWithDetails(
 
   if (remote) {
     goals = remote.goals;
-    milestones = remote.milestones;
+    const localMilestones = hydrateMilestoneProofs(readLocalMilestones());
+    milestones = hydrateMilestoneProofs(mergeMilestoneLists(remote.milestones, localMilestones));
     guidance = remote.guidance;
+
+    const localGoals = readLocalGoals().filter((goal) => goal.user_id === userId);
+    goals = goals.map((goal) => {
+      const cached = localGoals.find((item) => item.id === goal.id);
+      if (cached?.status === "completed" && goal.status === "in_progress") {
+        return { ...goal, status: "completed" as const };
+      }
+      return goal;
+    });
+
     writeLocalGoals(goals);
     writeLocalMilestones(milestones);
     writeLocalGuidance(guidance);
   } else {
     goals = readLocalGoals().filter((goal) => goal.user_id === userId);
-    milestones = readLocalMilestones();
+    milestones = hydrateMilestoneProofs(readLocalMilestones());
     guidance = readLocalGuidance();
   }
 
@@ -432,10 +571,11 @@ export async function fetchUserGoalStats(userId: string): Promise<UserGoalStats>
 
   if (remote) {
     goals = remote.goals;
-    milestones = remote.milestones;
+    const localMilestones = hydrateMilestoneProofs(readLocalMilestones());
+    milestones = hydrateMilestoneProofs(mergeMilestoneLists(remote.milestones, localMilestones));
   } else {
     goals = readLocalGoals().filter((goal) => goal.user_id === userId);
-    milestones = readLocalMilestones();
+    milestones = hydrateMilestoneProofs(readLocalMilestones());
   }
 
   return {
@@ -607,9 +747,7 @@ export async function toggleGoalMilestone(
     completed_at: completedAt,
   };
 
-  writeLocalMilestones(
-    localMilestones.map((item) => (item.id === milestoneId ? updated : item)),
-  );
+  writeLocalMilestones(localMilestones.map((item) => (item.id === milestoneId ? updated : item)));
 
   const supabase = getSupabase();
   if (supabase) {
@@ -785,10 +923,7 @@ async function persistStepChat(message: StepChatMessage): Promise<StepChatMessag
 
   if (!full.error && full.data) {
     const saved = mapStepChatRow(full.data as Record<string, unknown>);
-    writeLocalStepChats([
-      ...readLocalStepChats().filter((item) => item.id !== message.id),
-      saved,
-    ]);
+    writeLocalStepChats([...readLocalStepChats().filter((item) => item.id !== message.id), saved]);
     return saved;
   }
 
@@ -841,10 +976,9 @@ export async function uploadStepProof(
   milestoneId: string,
   file: File,
 ): Promise<string> {
-  void milestoneId;
   const supabase = getSupabase();
   if (!supabase) {
-    return URL.createObjectURL(file);
+    return fileToDataUrl(file);
   }
 
   try {
@@ -860,16 +994,32 @@ export async function uploadStepProof(
   }
 }
 
+export async function persistStepProofUrl(
+  milestoneId: string,
+  proofUrl: string,
+): Promise<GoalMilestone> {
+  writeProofUrlToCache(milestoneId, proofUrl);
+  const updated = await updateMilestoneFields(milestoneId, { proof_url: proofUrl });
+  if (!updated) throw new Error("Milestone not found.");
+  return updated;
+}
+
 async function updateMilestoneFields(
   milestoneId: string,
-  fields: Partial<Pick<GoalMilestone, "title" | "criteria" | "proof_url" | "verification_status" | "is_completed" | "completed_at">>,
+  fields: Partial<
+    Pick<
+      GoalMilestone,
+      "title" | "criteria" | "proof_url" | "verification_status" | "is_completed" | "completed_at"
+    >
+  >,
 ): Promise<GoalMilestone | null> {
-  const localMilestones = readLocalMilestones();
-  const target = localMilestones.find((item) => item.id === milestoneId);
+  const target = await loadMilestoneById(milestoneId);
   if (!target) return null;
 
+  if (fields.proof_url) writeProofUrlToCache(milestoneId, fields.proof_url);
+
   const updated: GoalMilestone = { ...target, ...fields };
-  writeLocalMilestones(localMilestones.map((item) => (item.id === milestoneId ? updated : item)));
+  upsertLocalMilestone(updated);
 
   const supabase = getSupabase();
   if (supabase) {
@@ -885,19 +1035,20 @@ async function updateMilestoneFields(
     if (error) {
       if (isSchemaMismatchError(error.message)) {
         if (updated.is_completed) await syncGoalCompletionStatus(updated.goal_id);
-        return updated;
+        return hydrateMilestoneProofs([updated])[0] ?? updated;
       }
       throw new Error(error.message);
     }
     if (data) {
-      const saved = mapMilestoneRow(data as Record<string, unknown>);
+      const saved = hydrateMilestoneProofs([mapMilestoneRow(data as Record<string, unknown>)])[0]!;
+      upsertLocalMilestone(saved);
       if (saved.is_completed) await syncGoalCompletionStatus(saved.goal_id);
       return saved;
     }
   }
 
   if (updated.is_completed) await syncGoalCompletionStatus(updated.goal_id);
-  return updated;
+  return hydrateMilestoneProofs([updated])[0] ?? updated;
 }
 
 export async function verifyStepProof(input: {
@@ -916,6 +1067,7 @@ export async function verifyStepProof(input: {
 
   const verification_status: StepVerificationStatus = result.verified ? "verified" : "rejected";
   const updated = await updateMilestoneFields(input.milestone.id, {
+    proof_url: input.milestone.proof_url ?? null,
     verification_status,
     is_completed: result.verified,
     completed_at: result.verified ? new Date().toISOString() : null,

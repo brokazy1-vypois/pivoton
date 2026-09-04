@@ -10,6 +10,7 @@ import { OrderHistoryPanel } from "@/components/shop/OrderHistoryPanel";
 import { OrderTrackingModal } from "@/components/shop/OrderTrackingModal";
 import { ProductCatalogGrid } from "@/components/shop/ProductCatalogGrid";
 import { ProductDetailModal } from "@/components/shop/ProductDetailModal";
+import { ShoppingWeatherVideoBackground } from "@/components/shop/weather-video";
 import {
   decrementInventoryItem,
   ErpApiError,
@@ -20,12 +21,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useUserBalance } from "@/context/UserBalanceContext";
 import { deductForPurchase, refundPurchase } from "@/services/user-balances";
 import { createSupabaseOrder } from "@/services/supabase-orders";
-import {
-  buildOrderLineItem,
-  listShopOrders,
-  saveLocalOrder,
-} from "@/services/shop-orders";
-import type { ErpInventoryItem, ErpInventoryResult, PaymentMethod, ShippingInfo, ShopOrder } from "@/types/erp";
+import { buildOrderLineItem, listShopOrders, saveLocalOrder } from "@/services/shop-orders";
+import type {
+  ErpInventoryItem,
+  ErpInventoryResult,
+  PaymentMethod,
+  ShippingInfo,
+  ShopOrder,
+} from "@/types/erp";
 
 type ShopTab = "shopping" | "order-history" | "pos";
 
@@ -68,7 +71,8 @@ export const Route = createFileRoute("/shop")({
       { property: "og:title", content: "Pivoton Affiliation Marketplace" },
       {
         property: "og:description",
-        content: "Aggregated brokerage gateways, partner shopping with provider tags, and POS/NFC spending.",
+        content:
+          "Aggregated brokerage gateways, partner shopping with provider tags, and POS/NFC spending.",
       },
     ],
   }),
@@ -187,8 +191,7 @@ function Shop() {
           product_name: checkoutProduct.title,
           product_image: checkoutProduct.image_url,
           total_price: input.total_amount,
-          payment_method:
-            input.payment_method === "credit" ? "Credit line" : input.payment_method,
+          payment_method: input.payment_method === "credit" ? "Credit line" : input.payment_method,
           status: response.status ?? "PROCESSING",
           tracking_number: response.tracking_number,
           shipping_info: input.shipping_info,
@@ -225,112 +228,128 @@ function Shop() {
             : error instanceof Error
               ? error.message
               : "Could not place order. Check your connection and try again.";
-        toast.error(message.includes("NetworkError") ? "Could not reach order service. Please try again." : message);
+        toast.error(
+          message.includes("NetworkError")
+            ? "Could not reach order service. Please try again."
+            : message,
+        );
         throw error;
       }
     },
-    [balance?.available_balance, checkoutProduct, navigate, openAuthModal, queryClient, refreshBalance, user],
+    [
+      balance?.available_balance,
+      checkoutProduct,
+      navigate,
+      openAuthModal,
+      queryClient,
+      refreshBalance,
+      user,
+    ],
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-16">
-      <h1 className="text-4xl font-semibold sm:text-5xl">Affiliation marketplace</h1>
-      <p className="mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
-        Pivoton is not an exchange. We aggregate certified brokerage gateways and partner merchants
-        so your capital, your spending and your loan all live in one place.
-      </p>
+    <>
+      <ShoppingWeatherVideoBackground enabled={activeTab === "shopping"} />
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => {
-          const nextTab = value as ShopTab;
-          setActiveTab(nextTab);
-          navigate({ to: "/shop", search: { tab: nextTab }, replace: true });
-        }}
-        className="mt-12"
-      >
-        <TabsList className="flex h-auto flex-wrap gap-1">
-          <TabsTrigger value="shopping">Shopping</TabsTrigger>
-          <TabsTrigger value="order-history" className="gap-1.5">
-            <History className="h-3.5 w-3.5" />
-            Order history
-          </TabsTrigger>
-          <TabsTrigger value="pos">POS & NFC</TabsTrigger>
-        </TabsList>
+      <div className="relative z-10 mx-auto max-w-7xl px-5 py-16">
+        <h1 className="text-4xl font-semibold sm:text-5xl">Affiliation marketplace</h1>
+        <p className="mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
+          Pivoton is not an exchange. We aggregate certified brokerage gateways and partner
+          merchants so your capital, your spending and your loan all live in one place.
+        </p>
 
-        <TabsContent value="shopping">
-          <ProductCatalogGrid
-            items={inventoryQuery.data?.items ?? []}
-            loading={inventoryQuery.isLoading}
-            onViewProduct={setDetailProduct}
-            onCheckout={setCheckoutProduct}
-          />
-        </TabsContent>
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => {
+            const nextTab = value as ShopTab;
+            setActiveTab(nextTab);
+            navigate({ to: "/shop", search: { tab: nextTab }, replace: true });
+          }}
+          className="mt-12"
+        >
+          <TabsList className="flex h-auto flex-wrap gap-1">
+            <TabsTrigger value="shopping">Shopping</TabsTrigger>
+            <TabsTrigger value="order-history" className="gap-1.5">
+              <History className="h-3.5 w-3.5" />
+              Order history
+            </TabsTrigger>
+            <TabsTrigger value="pos">POS & NFC</TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="order-history">
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              Live fulfillment status polled from Pivoton Affiliate ERP every 15 seconds.
-            </p>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/shop/history">Full history view</Link>
-            </Button>
-          </div>
-          <OrderHistoryPanel
-            orders={ordersQuery.data ?? []}
-            loading={ordersQuery.isLoading}
-            onTrackOrder={setTrackingOrder}
-          />
-        </TabsContent>
+          <TabsContent value="shopping">
+            <ProductCatalogGrid
+              items={inventoryQuery.data?.items ?? []}
+              loading={inventoryQuery.isLoading}
+              onViewProduct={setDetailProduct}
+              onCheckout={setCheckoutProduct}
+            />
+          </TabsContent>
 
-        <TabsContent value="pos" className="mt-8">
-          <div className="panel max-w-3xl p-8">
-            <Nfc className="h-6 w-6 text-primary" />
-            <h2 className="mt-5 text-xl font-semibold">Spend your Pivoton loan offline</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Tap-to-pay at any NFC terminal or swipe at POS using your Pivoton virtual card. Every
-              offline transaction is categorised in your loan management view so you always know how
-              much of your credit line is spent versus invested.
-            </p>
-            <ul className="mt-6 space-y-2.5 text-sm text-muted-foreground">
-              <li>· Interchange share on each merchant settlement</li>
-              <li>· Partner rebates on categorised spending</li>
-              <li>· Optional instalment conversion fee at checkout</li>
-            </ul>
-            <Button className="mt-8" onClick={() => toast("Virtual card issuance coming soon")}>
-              Request virtual card
-            </Button>
-          </div>
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="order-history">
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                Live fulfillment status polled from Pivoton Affiliate ERP every 15 seconds.
+              </p>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/shop/history">Full history view</Link>
+              </Button>
+            </div>
+            <OrderHistoryPanel
+              orders={ordersQuery.data ?? []}
+              loading={ordersQuery.isLoading}
+              onTrackOrder={setTrackingOrder}
+            />
+          </TabsContent>
 
-      <ProductDetailModal
-        product={detailProduct}
-        open={Boolean(detailProduct)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDetailProduct(null);
-            if (sku) {
-              void navigate({ to: "/shop", search: { tab: "shopping" }, replace: true });
+          <TabsContent value="pos" className="mt-8">
+            <div className="panel max-w-3xl p-8">
+              <Nfc className="h-6 w-6 text-primary" />
+              <h2 className="mt-5 text-xl font-semibold">Spend your Pivoton loan offline</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                Tap-to-pay at any NFC terminal or swipe at POS using your Pivoton virtual card.
+                Every offline transaction is categorised in your loan management view so you always
+                know how much of your credit line is spent versus invested.
+              </p>
+              <ul className="mt-6 space-y-2.5 text-sm text-muted-foreground">
+                <li>· Interchange share on each merchant settlement</li>
+                <li>· Partner rebates on categorised spending</li>
+                <li>· Optional instalment conversion fee at checkout</li>
+              </ul>
+              <Button className="mt-8" onClick={() => toast("Virtual card issuance coming soon")}>
+                Request virtual card
+              </Button>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <ProductDetailModal
+          product={detailProduct}
+          open={Boolean(detailProduct)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDetailProduct(null);
+              if (sku) {
+                void navigate({ to: "/shop", search: { tab: "shopping" }, replace: true });
+              }
             }
-          }
-        }}
-        onCheckout={setCheckoutProduct}
-      />
+          }}
+          onCheckout={setCheckoutProduct}
+        />
 
-      <CheckoutModal
-        product={checkoutProduct}
-        open={Boolean(checkoutProduct)}
-        onOpenChange={(open) => !open && setCheckoutProduct(null)}
-        onConfirm={handleConfirmCheckout}
-        availableBalance={balance?.available_balance}
-      />
+        <CheckoutModal
+          product={checkoutProduct}
+          open={Boolean(checkoutProduct)}
+          onOpenChange={(open) => !open && setCheckoutProduct(null)}
+          onConfirm={handleConfirmCheckout}
+          availableBalance={balance?.available_balance}
+        />
 
-      <OrderTrackingModal
-        order={trackingOrder}
-        open={Boolean(trackingOrder)}
-        onOpenChange={(open) => !open && setTrackingOrder(null)}
-      />
-    </div>
+        <OrderTrackingModal
+          order={trackingOrder}
+          open={Boolean(trackingOrder)}
+          onOpenChange={(open) => !open && setTrackingOrder(null)}
+        />
+      </div>
+    </>
   );
 }

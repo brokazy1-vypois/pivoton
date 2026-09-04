@@ -25,8 +25,6 @@ const SCROLL_INDICATOR_HIDE_MS = 650;
 /** px/ms — flick faster than this commits a slot in the flick direction. */
 const FLICK_VELOCITY_PX_MS = 0.25;
 
-const COMPACT_WEIGHTS = [16, 12, 9, 9] as const;
-
 function clampIndex(index: number, maxOffset: number): number {
   return Math.max(0, Math.min(maxOffset, index));
 }
@@ -186,18 +184,14 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
 
   scrollOffsetRef.current = scrollOffset;
 
-  const isCompact = images.length < VISIBLE_FRAMES;
-  const isScrolling =
-    isDragging || isAnimating || !isSettledOffset(scrollOffset);
-
   const maxOffset = Math.max(0, images.length - VISIBLE_FRAMES);
   const canScrollLeft = scrollOffset > 0;
   const canScrollRight = scrollOffset < maxOffset;
+  const canScroll = maxOffset > 0;
 
   const stridePx = dragPxPerIndex;
 
   useLayoutEffect(() => {
-    if (isCompact) return;
     const node = viewportRef.current;
     if (!node) return;
 
@@ -213,7 +207,10 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [isCompact, images.length]);
+  }, [images.length]);
+
+  const isScrolling =
+    isDragging || isAnimating || !isSettledOffset(scrollOffset);
 
   useEffect(() => {
     if (isScrolling) {
@@ -338,7 +335,7 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
 
   useEffect(() => {
     const node = viewportRef.current;
-    if (!node || isCompact) return;
+    if (!node || !canScroll) return;
 
     const onWheel = (event: WheelEvent) => {
       const absX = Math.abs(event.deltaX);
@@ -366,11 +363,11 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
 
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [dragPxPerIndex, images.length, isCompact, scheduleWheelSnap]);
+  }, [dragPxPerIndex, images.length, canScroll, scheduleWheelSnap]);
 
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || !canScroll) return;
 
       cancelCarouselAnimations();
       dragStateRef.current.suppressClick = false;
@@ -386,7 +383,7 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
         dragging: false,
       };
     },
-    [cancelCarouselAnimations],
+    [cancelCarouselAnimations, canScroll],
   );
 
   const onWindowPointerMove = useCallback(
@@ -456,48 +453,12 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
 
   const translateX = -scrollOffset * stridePx;
 
-  if (isCompact) {
-    return (
-      <div
-        className="relative min-w-0 w-full max-w-full overscroll-x-contain"
-        onWheel={(event) => event.stopPropagation()}
-      >
-        <div className="flex w-full items-end justify-start gap-2">
-          {images.map((url, index) => (
-            <div
-              key={`${index}-${url.slice(0, 48)}`}
-              className="aspect-square shrink-0 overflow-hidden rounded-xl border border-border/40"
-              style={{
-                width: `${COMPACT_WEIGHTS[Math.min(index, COMPACT_WEIGHTS.length - 1)] * 4}px`,
-                maxWidth: "28%",
-              }}
-            >
-              <HoverMagnifierThumbnail
-                fill
-                src={url}
-                alt={`Attachment ${index + 1}`}
-                onClick={() => openLightbox(index)}
-              />
-            </div>
-          ))}
-        </div>
-
-        <HopeImageLightbox
-          images={images}
-          initialIndex={lightboxIndex}
-          open={lightboxOpen}
-          onOpenChange={setLightboxOpen}
-        />
-      </div>
-    );
-  }
-
   return (
     <div
       className="relative w-full min-w-0 max-w-full overscroll-x-contain"
       onWheel={(event) => event.stopPropagation()}
     >
-      {canScrollLeft && (
+      {canScroll && canScrollLeft && (
         <Button
           type="button"
           size="icon"
@@ -510,7 +471,7 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
         </Button>
       )}
 
-      {canScrollRight && (
+      {canScroll && canScrollRight && (
         <Button
           type="button"
           size="icon"
@@ -527,7 +488,7 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
         ref={viewportRef}
         className={cn(
           "w-full overflow-hidden overscroll-x-contain",
-          isDragging ? "cursor-grabbing select-none" : "cursor-grab",
+          canScroll && (isDragging ? "cursor-grabbing select-none" : "cursor-grab"),
         )}
         style={{
           touchAction: "pan-y pinch-zoom",
@@ -560,7 +521,7 @@ export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
       </div>
 
       <PassiveScrollIndicator
-        visible={indicatorVisible}
+        visible={canScroll && indicatorVisible}
         scrollOffset={scrollOffset}
         maxOffset={maxOffset}
         imageCount={images.length}

@@ -239,3 +239,29 @@
     opacity: 1;
   }
 }
+
+@keyframes goal-mesh-border-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(52 211 153 / 0.45),
+      0 0 14px rgb(34 211 238 / 0.18),
+      0 0 28px rgb(167 139 250 / 0.12);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgb(52 211 153 / 0.75),
+      0 0 22px rgb(34 211 238 / 0.35),
+      0 0 40px rgb(96 165 250 / 0.22);
+  }
+}
+
+.goal-mesh-pulse-border {
+  border: 1px solid rgb(52 211 153 / 0.35);
+  animation: goal-mesh-border-pulse 3.2s ease-in-out infinite;
+}
+
+.goal-mesh-pulse-border--completed {
+  border-color: rgb(52 211 153 / 0.65);
+  animation-duration: 2.4s;
+}

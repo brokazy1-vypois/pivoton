@@ -29,9 +29,12 @@ import {
   isStepUnlocked,
   negotiateGoalStep,
   postProofToStepChat,
+  persistStepProofUrl,
   uploadStepProof,
   verifyStepProof,
 } from "@/services/hope-goals";
+import { FinalGoalMeshCard } from "@/components/hope-feed/timeline-effects";
+import { isGoalTrackerActive } from "@/lib/goal-tracker-state";
 import type { GoalMilestone, GoalWithDetails, StepChatMessage } from "@/types/hope-goal";
 import { toast } from "sonner";
 
@@ -202,14 +205,14 @@ function StepBox({
     setBusy(true);
     try {
       const proofUrl = await uploadStepProof(goal.user_id, milestone.id, file);
-      const withUrl = { ...milestone, proof_url: proofUrl };
-      patchMilestone(withUrl);
+      const saved = await persistStepProofUrl(milestone.id, proofUrl);
+      patchMilestone(saved);
       await appendProofToChat(proofUrl, file);
       toast.success("Proof added to step discussion");
 
       try {
         const { milestone: verifiedMilestone, result } = await verifyStepProof({
-          milestone: withUrl,
+          milestone: saved,
           proofFile: file,
         });
         patchMilestone(verifiedMilestone);
@@ -221,7 +224,8 @@ function StepBox({
         }
       } catch {
         toast.message("Proof saved in chat", {
-          description: "AI verification is unavailable right now — you can still discuss this step.",
+          description:
+            "AI verification is unavailable right now — you can still discuss this step.",
         });
       }
     } catch (error) {
@@ -237,7 +241,9 @@ function StepBox({
 
   const openAttachmentPreview = (url: string) => {
     const fromMessage = messages.find((msg) => msg.attachment_url === url);
-    setPreviewIsImage(fromMessage?.attachment_type === "image" || /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(url));
+    setPreviewIsImage(
+      fromMessage?.attachment_type === "image" || /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(url),
+    );
     setPreviewUrl(url);
   };
 
@@ -271,7 +277,11 @@ function StepBox({
     setChatInput("");
 
     try {
-      const { milestone: updated, messages: nextMessages, rateLimited } = await negotiateGoalStep({
+      const {
+        milestone: updated,
+        messages: nextMessages,
+        rateLimited,
+      } = await negotiateGoalStep({
         goalTitle: goal.title,
         milestone,
         userMessage: trimmed,
@@ -342,9 +352,7 @@ function StepBox({
         </button>
       )}
 
-      {rejected && (
-        <p className="mt-2 text-[11px] text-red-400">Proof rejected — upload again</p>
-      )}
+      {rejected && <p className="mt-2 text-[11px] text-red-400">Proof rejected — upload again</p>}
 
       {isOwnProfile && unlocked && !verified && (
         <div className="mt-3 flex flex-col gap-1.5">
@@ -443,7 +451,9 @@ function StepBox({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Step proof</DialogTitle>
-            <DialogDescription>Review or replace the uploaded proof for this step.</DialogDescription>
+            <DialogDescription>
+              Review or replace the uploaded proof for this step.
+            </DialogDescription>
           </DialogHeader>
           {previewUrl &&
             (previewIsImage ? (
@@ -485,38 +495,45 @@ function StepBox({
 }
 
 function FinalGoalBox({
+  goalId,
   title,
-  completed,
+  active,
   onOpenDetails,
 }: {
+  goalId: string;
   title: string;
-  completed: boolean;
+  active: boolean;
   onOpenDetails?: () => void;
 }) {
   return (
-    <motion.button
-      type="button"
-      onClick={onOpenDetails}
-      initial={{ opacity: 0, scale: 0.92 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className={cn(
-        "relative z-10 w-[168px] shrink-0 rounded-xl border-2 p-3 text-left transition-colors sm:w-[190px]",
-        onOpenDetails && "cursor-pointer hover:border-emerald-400/70",
-        completed
-          ? "border-emerald-400 bg-emerald-500/15 shadow-[0_0_20px_rgba(16,185,129,0.25)]"
-          : "border-emerald-500/40 bg-[#0B1120]",
-      )}
+    <FinalGoalMeshCard
+      active={active}
+      goalId={goalId}
       title={title}
+      {...(onOpenDetails ? { onClick: onOpenDetails } : {})}
     >
-      <div className="flex items-center gap-1.5 text-emerald-400">
-        <Target className="h-4 w-4" />
+      <div
+        className={cn("flex items-center gap-1.5", active ? "text-[#0f172a]" : "text-emerald-400")}
+      >
+        <Target className="h-4 w-4 shrink-0 drop-shadow-sm" />
         <p className="text-[10px] font-semibold uppercase tracking-wide">Final goal</p>
       </div>
-      <p className="mt-2 line-clamp-3 text-sm font-semibold leading-snug">{title}</p>
+      <p
+        className={cn(
+          "mt-2 line-clamp-3 text-sm font-semibold leading-snug",
+          active ? "text-[#1e293b]" : "text-foreground",
+        )}
+      >
+        {title}
+      </p>
       {onOpenDetails && (
-        <p className="mt-1.5 text-[10px] text-muted-foreground">Tap to view full details</p>
+        <p
+          className={cn("mt-1.5 text-[10px]", active ? "text-[#334155]" : "text-muted-foreground")}
+        >
+          Tap to view full details
+        </p>
       )}
-    </motion.button>
+    </FinalGoalMeshCard>
   );
 }
 
@@ -528,8 +545,7 @@ export function StepBoxChain({
   onOpenGoalDetails,
 }: StepBoxChainProps) {
   const milestones = [...goal.milestones].sort((a, b) => a.order_index - b.order_index);
-  const allStepsDone = milestones.length > 0 && milestones.every((m) => m.is_completed);
-  const goalCompleted = allStepsDone || goal.status === "completed";
+  const goalActive = isGoalTrackerActive(goal);
   const isLeft = side === "left";
   const arrowDirection = isLeft ? "left" : "right";
 
@@ -555,7 +571,7 @@ export function StepBoxChain({
     segments.push(
       <HorizontalArrow
         key={`arrow-${milestone.id}`}
-        active={isLastStep ? goalCompleted : stepComplete}
+        active={isLastStep ? goalActive : stepComplete}
         direction={arrowDirection}
       />,
     );
@@ -564,8 +580,9 @@ export function StepBoxChain({
   segments.push(
     <FinalGoalBox
       key="final"
+      goalId={goal.id}
       title={goal.title}
-      completed={goalCompleted}
+      active={goalActive}
       {...(onOpenGoalDetails ? { onOpenDetails: onOpenGoalDetails } : {})}
     />,
   );

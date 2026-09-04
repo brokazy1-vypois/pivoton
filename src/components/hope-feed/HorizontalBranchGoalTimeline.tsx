@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Target } from "lucide-react";
+import { Target } from "lucide-react";
 import { GoalDetailModal } from "@/components/hope-feed/GoalDetailModal";
 import { StepBoxChain } from "@/components/hope-feed/StepBoxChain";
+import { SiriWaveIconCircle } from "@/components/hope-feed/timeline-effects";
+import { countVerifiedSteps, isGoalTrackerActive } from "@/lib/goal-tracker-state";
+import { syncGoalToLocalCache } from "@/services/hope-goals";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { GoalWithDetails } from "@/types/hope-goal";
@@ -45,9 +48,8 @@ export function HorizontalBranchGoalTimeline({
   );
 
   const handleGoalUpdate = (updated: GoalWithDetails) => {
-    onGoalsChange?.(
-      sortedGoals.map((goal) => (goal.id === updated.id ? updated : goal)),
-    );
+    syncGoalToLocalCache(updated);
+    onGoalsChange?.(sortedGoals.map((goal) => (goal.id === updated.id ? updated : goal)));
   };
 
   if (sortedGoals.length === 0) {
@@ -88,7 +90,9 @@ export function HorizontalBranchGoalTimeline({
         <div className="relative z-10 space-y-12 sm:space-y-16">
           {sortedGoals.map((goal, index) => {
             const side: "left" | "right" = index % 2 === 0 ? "left" : "right";
-            const completedCount = goal.milestones.filter((m) => m.is_completed).length;
+            const verifiedCount = countVerifiedSteps(goal);
+            const totalSteps = goal.milestones.length;
+            const goalActive = isGoalTrackerActive(goal);
 
             return (
               <motion.div
@@ -125,7 +129,12 @@ export function HorizontalBranchGoalTimeline({
                   {/* Radial glow behind node */}
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute top-5 left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/25 blur-2xl"
+                    className={cn(
+                      "pointer-events-none absolute top-5 left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl",
+                      goalActive
+                        ? "bg-gradient-to-br from-fuchsia-500/30 via-cyan-400/25 to-emerald-500/20"
+                        : "bg-emerald-500/25",
+                    )}
                   />
                   {/* Horizontal bleed into branch track */}
                   <div
@@ -133,24 +142,15 @@ export function HorizontalBranchGoalTimeline({
                     className={cn(
                       "pointer-events-none absolute top-5 h-20 w-40 -translate-y-1/2 rounded-full blur-xl",
                       side === "left"
-                        ? "right-1/2 mr-3 bg-gradient-to-l from-cyan-500/20 via-emerald-500/15 to-transparent"
-                        : "left-1/2 ml-3 bg-gradient-to-r from-cyan-500/20 via-emerald-500/15 to-transparent",
+                        ? goalActive
+                          ? "right-1/2 mr-3 bg-gradient-to-l from-fuchsia-500/25 via-cyan-400/20 to-transparent"
+                          : "right-1/2 mr-3 bg-gradient-to-l from-cyan-500/20 via-emerald-500/15 to-transparent"
+                        : goalActive
+                          ? "left-1/2 ml-3 bg-gradient-to-r from-fuchsia-500/25 via-cyan-400/20 to-transparent"
+                          : "left-1/2 ml-3 bg-gradient-to-r from-cyan-500/20 via-emerald-500/15 to-transparent",
                     )}
                   />
-                  <div
-                    className={cn(
-                      "relative z-10 flex h-11 w-11 items-center justify-center rounded-full border-2 bg-[#0B1120] shadow-lg transition-colors",
-                      goal.status === "completed"
-                        ? "border-emerald-400 text-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.35)]"
-                        : "border-emerald-500/50 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.2)]",
-                    )}
-                  >
-                    {goal.status === "completed" ? (
-                      <Check className="h-5 w-5" />
-                    ) : (
-                      <Target className="h-5 w-5" />
-                    )}
-                  </div>
+                  <SiriWaveIconCircle active={goalActive} size={44} className="relative z-10" />
                   <p className="relative z-10 mt-2 max-w-[120px] text-center text-[11px] text-muted-foreground">
                     {formatGoalDate(goal.created_at)}
                   </p>
@@ -162,7 +162,7 @@ export function HorizontalBranchGoalTimeline({
                   >
                     <p className="line-clamp-2 text-xs font-medium leading-tight">{goal.title}</p>
                     <p className="mt-0.5 text-[10px] text-muted-foreground">
-                      {completedCount}/{goal.milestones.length} steps · View details
+                      {verifiedCount}/{totalSteps} steps · View details
                     </p>
                   </button>
                 </div>
