@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LiquidGlassButton } from "@/components/ui/liquid-glass";
 import { useAuth } from "@/context/AuthContext";
 import { UserMenu } from "@/components/auth/UserMenu";
 
@@ -56,9 +57,9 @@ export function SiteHeader() {
               Sign in
             </Button>
           )}
-          <Button asChild size="sm">
-            <Link to="/pricing">Go Premium</Link>
-          </Button>
+          <LiquidGlassButton to="/pricing" size="sm" variant="primary">
+            Go Premium
+          </LiquidGlassButton>
           <button
             aria-label="Toggle navigation"
             onClick={() => setOpen((v) => !v)}

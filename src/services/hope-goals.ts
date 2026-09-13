@@ -3,6 +3,13 @@ import { negotiateGoalStepServer } from "@/lib/hope-goal-negotiate.server";
 import { verifyGoalStepProofServer } from "@/lib/hope-goal-verify.server";
 import { countCompletedGoals } from "@/lib/goal-stats";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  readGoalForUserPost,
+  readGoalsForPostIds,
+  readGoalsForUser,
+  replaceGoalsForUser,
+  upsertGoalForUser,
+} from "@/lib/user-goals-storage";
 import { fileToDataUrl, uploadHopePostAttachment } from "@/services/hope-post-attachments";
 import type {
   AiGuidanceNote,
@@ -40,6 +47,11 @@ function readLocalGoals(): Goal[] {
   }
 }
 
+/** Read every cached goal row — used to rebuild the tracked-post index on load. */
+export function readAllLocalGoals(): Goal[] {
+  return readLocalGoals();
+}
+
 function writeLocalGoals(goals: Goal[]) {
   if (typeof window === "undefined") return;
   try {
@@ -47,6 +59,20 @@ function writeLocalGoals(goals: Goal[]) {
   } catch {
     // Best-effort local cache only.
   }
+}
+
+/** Upsert goals without dropping records for other users or untracked posts. */
+function mergePersistLocalGoals(updates: Goal[]) {
+  if (updates.length === 0) return;
+  let goals = readLocalGoals();
+  for (const goal of updates) {
+    const index = goals.findIndex(
+      (item) => item.post_id === goal.post_id || item.id === goal.id,
+    );
+    if (index >= 0) goals[index] = preferGoalRecord(goals[index]!, goal);
+    else goals.unshift(goal);
+  }
+  writeLocalGoals(goals);
 }
 
 function readLocalMilestones(): GoalMilestone[] {
@@ -435,6 +461,59 @@ function mapGuidanceRow(row: Record<string, unknown>): AiGuidanceNote {
   };
 }
 
+/** Merge remote + local goals without dropping tracked posts on empty remote responses. */
+export function mergeGoalLists(remote: Goal[], local: Goal[]): Goal[] {
+  const merged = new Map<string, Goal>();
+  for (const goal of local) merged.set(goal.post_id, goal);
+  for (const goal of remote) {
+    const existing = merged.get(goal.post_id);
+    merged.set(goal.post_id, existing ? preferGoalRecord(existing, goal) : goal);
+  }
+  return Array.from(merged.values());
+}
+
+function preferGoalRecord(local: Goal, remote: Goal): Goal {
+  const localSynthetic =
+    local.id.startsWith("optimistic-") || local.id.startsWith("goal-");
+  const remoteSynthetic =
+    remote.id.startsWith("optimistic-") || remote.id.startsWith("goal-");
+  if (localSynthetic && !remoteSynthetic) return remote;
+  if (!localSynthetic && remoteSynthetic) return local;
+  if (remote.status === "completed" && local.status !== "completed") return remote;
+  if (local.status === "completed" && remote.status !== "completed") return local;
+  return new Date(remote.created_at).getTime() >= new Date(local.created_at).getTime()
+    ? remote
+    : local;
+}
+
+export function upsertLocalGoal(goal: Goal) {
+  upsertGoalForUser(goal);
+}
+
+export function readLocalGoalsForUser(userId: string): Goal[] {
+  return readGoalsForUser(userId);
+}
+
+export function readLocalGoalsForPostIds(postIds: string[]): Goal[] {
+  return readGoalsForPostIds(postIds);
+}
+
+export function readLocalGoalForUserPost(userId: string, postId: string): Goal | null {
+  return readGoalForUserPost(userId, postId);
+}
+
+export function readLocalUserGoalsWithDetails(
+  userId: string,
+  posts: HopePost[],
+): GoalWithDetails[] {
+  const goals = readLocalGoalsForUser(userId);
+  const milestones = hydrateMilestoneProofs(readLocalMilestones());
+  const guidance = readLocalGuidance();
+  return goals
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .map((goal) => assembleGoalDetails(goal, milestones, guidance, posts));
+}
+
 function assembleGoalDetails(
   goal: Goal,
   milestones: GoalMilestone[],
@@ -500,7 +579,7 @@ async function fetchSupabaseGoalsForUser(userId: string): Promise<{
 export async function fetchGoalsByPostIds(postIds: string[]): Promise<Goal[]> {
   if (postIds.length === 0) return [];
 
-  const local = readLocalGoals().filter((goal) => postIds.includes(goal.post_id));
+  const local = readGoalsForPostIds(postIds);
   const supabase = getSupabase();
   if (!supabase) return local;
 
@@ -509,14 +588,16 @@ export async function fetchGoalsByPostIds(postIds: string[]): Promise<Goal[]> {
     .select("id, user_id, post_id, title, status, created_at")
     .in("post_id", postIds);
 
-  if (error || !data?.length) return local;
+  if (error) {
+    return mergeGoalLists([], local);
+  }
+
+  if (!data?.length) {
+    return local;
+  }
 
   const remote = data.map((row) => mapGoalRow(row as Record<string, unknown>));
-  const merged = new Map<string, Goal>();
-  for (const goal of [...local, ...remote]) {
-    merged.set(goal.post_id, goal);
-  }
-  return Array.from(merged.values());
+  return mergeGoalLists(remote, local);
 }
 
 export async function fetchUserGoalsWithDetails(
@@ -530,25 +611,25 @@ export async function fetchUserGoalsWithDetails(
   let guidance: AiGuidanceNote[];
 
   if (remote) {
-    goals = remote.goals;
+    const localGoals = readGoalsForUser(userId);
+    goals = mergeGoalLists(remote.goals, localGoals);
     const localMilestones = hydrateMilestoneProofs(readLocalMilestones());
     milestones = hydrateMilestoneProofs(mergeMilestoneLists(remote.milestones, localMilestones));
     guidance = remote.guidance;
 
-    const localGoals = readLocalGoals().filter((goal) => goal.user_id === userId);
     goals = goals.map((goal) => {
-      const cached = localGoals.find((item) => item.id === goal.id);
+      const cached = localGoals.find((item) => item.id === goal.id || item.post_id === goal.post_id);
       if (cached?.status === "completed" && goal.status === "in_progress") {
         return { ...goal, status: "completed" as const };
       }
       return goal;
     });
 
-    writeLocalGoals(goals);
+    replaceGoalsForUser(userId, goals);
     writeLocalMilestones(milestones);
     writeLocalGuidance(guidance);
   } else {
-    goals = readLocalGoals().filter((goal) => goal.user_id === userId);
+    goals = readGoalsForUser(userId);
     milestones = hydrateMilestoneProofs(readLocalMilestones());
     guidance = readLocalGuidance();
   }
@@ -570,11 +651,12 @@ export async function fetchUserGoalStats(userId: string): Promise<UserGoalStats>
   let milestones: GoalMilestone[];
 
   if (remote) {
-    goals = remote.goals;
+    const localGoals = readGoalsForUser(userId);
+    goals = mergeGoalLists(remote.goals, localGoals);
     const localMilestones = hydrateMilestoneProofs(readLocalMilestones());
     milestones = hydrateMilestoneProofs(mergeMilestoneLists(remote.milestones, localMilestones));
   } else {
-    goals = readLocalGoals().filter((goal) => goal.user_id === userId);
+    goals = readGoalsForUser(userId);
     milestones = hydrateMilestoneProofs(readLocalMilestones());
   }
 
@@ -590,10 +672,89 @@ export async function fetchGoalStatsForUsers(
   const unique = [...new Set(userIds.filter(Boolean))];
   if (unique.length === 0) return {};
 
-  const entries = await Promise.all(
-    unique.map(async (userId) => [userId, await fetchUserGoalStats(userId)] as const),
+  const supabase = getSupabase();
+  if (!supabase) {
+    const entries = await Promise.all(
+      unique.map(async (userId) => [userId, await fetchUserGoalStats(userId)] as const),
+    );
+    return Object.fromEntries(entries);
+  }
+
+  const { data: goalsData, error: goalsError } = await supabase
+    .from("goals")
+    .select("user_id, status")
+    .in("user_id", unique);
+
+  if (goalsError || !goalsData) {
+    const entries = await Promise.all(
+      unique.map(async (userId) => [userId, await fetchUserGoalStats(userId)] as const),
+    );
+    return Object.fromEntries(entries);
+  }
+
+  const stats: Record<string, UserGoalStats> = Object.fromEntries(
+    unique.map((userId) => [userId, { completed: 0, total: 0 }]),
   );
-  return Object.fromEntries(entries);
+
+  for (const row of goalsData) {
+    const userId = String(row.user_id);
+    if (!stats[userId]) stats[userId] = { completed: 0, total: 0 };
+    stats[userId].total += 1;
+    if (row.status === "completed") stats[userId].completed += 1;
+  }
+
+  return stats;
+}
+
+/** Push locally cached goals to Supabase when the user signs back in. */
+export async function syncLocalGoalsToSupabase(userId: string): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase || !isSupabaseConfigured) return;
+
+  const { data: auth } = await supabase.auth.getSession();
+  if (!auth.session || auth.session.user.id !== userId) return;
+
+  const localGoals = readGoalsForUser(userId);
+  if (localGoals.length === 0) return;
+
+  const remote = await fetchSupabaseGoalsForUser(userId);
+  const remotePostIds = new Set((remote?.goals ?? []).map((goal) => goal.post_id));
+
+  for (const goal of localGoals) {
+    if (remotePostIds.has(goal.post_id)) continue;
+
+    const { data, error } = await supabase
+      .from("goals")
+      .insert({
+        user_id: userId,
+        post_id: goal.post_id,
+        title: goal.title,
+        status: goal.status,
+      })
+      .select("id, user_id, post_id, title, status, created_at")
+      .maybeSingle();
+
+    if (error) {
+      const duplicate =
+        error.message.includes("duplicate") || error.message.includes("unique");
+      if (duplicate) {
+        const { data: existing } = await supabase
+          .from("goals")
+          .select("id, user_id, post_id, title, status, created_at")
+          .eq("user_id", userId)
+          .eq("post_id", goal.post_id)
+          .maybeSingle();
+        if (existing) {
+          upsertGoalForUser(mapGoalRow(existing as Record<string, unknown>));
+        }
+      }
+      continue;
+    }
+
+    if (data) {
+      upsertGoalForUser(mapGoalRow(data as Record<string, unknown>));
+    }
+  }
 }
 
 export async function convertHopePostToGoal(
@@ -651,6 +812,11 @@ export async function convertHopePostToGoal(
   const supabase = getSupabase();
   if (supabase && isSupabaseConfigured) {
     try {
+      const { data: auth } = await supabase.auth.getSession();
+      if (!auth.session || auth.session.user.id !== input.userId) {
+        throw new Error("schema_mismatch");
+      }
+
       const { data: insertedGoal, error: goalError } = await supabase
         .from("goals")
         .insert({
@@ -705,7 +871,7 @@ export async function convertHopePostToGoal(
 
       const savedGuidance = mapGuidanceRow(insertedGuidance as Record<string, unknown>);
 
-      writeLocalGoals([savedGoal, ...readLocalGoals().filter((item) => item.id !== savedGoal.id)]);
+      upsertGoalForUser(savedGoal);
       writeLocalMilestones([
         ...savedMilestones,
         ...readLocalMilestones().filter((item) => item.goal_id !== savedGoal.id),
@@ -725,7 +891,7 @@ export async function convertHopePostToGoal(
     }
   }
 
-  writeLocalGoals([goal, ...readLocalGoals()]);
+  upsertGoalForUser(goal);
   writeLocalMilestones([...milestones, ...readLocalMilestones()]);
   writeLocalGuidance([guidance, ...readLocalGuidance()]);
 

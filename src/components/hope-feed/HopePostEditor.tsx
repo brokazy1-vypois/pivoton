@@ -23,7 +23,6 @@ interface HopePostEditorProps {
   catalog: ErpInventoryItem[];
   catalogLoading?: boolean;
   userId: string;
-  isUuidUser: boolean;
   onSave: (input: {
     content: string;
     attachments: HopePostAttachment[];
@@ -39,7 +38,6 @@ export function HopePostEditor({
   catalog,
   catalogLoading = false,
   userId,
-  isUuidUser,
   onSave,
   onCancel,
 }: HopePostEditorProps) {
@@ -79,8 +77,8 @@ export function HopePostEditor({
     async (files: FileList | null) => {
       if (!files?.length) return;
 
-      if (!isUuidUser) {
-        toast.error("Sign in with a Supabase account to add attachments.");
+      if (!userId) {
+        toast.error("Sign in to add attachments.");
         return;
       }
 
@@ -115,7 +113,7 @@ export function HopePostEditor({
 
       if (fileInputRef.current) fileInputRef.current.value = "";
     },
-    [isUuidUser, userId],
+    [userId],
   );
 
   const handleSave = async () => {

@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { HopeFeedTimeline } from "@/components/hope-feed/HopeFeedTimeline";
 import { HopePostCard } from "@/components/hope-feed/HopePostCard";
 import { UserProfileActions } from "@/components/hope-feed/UserProfileActions";
 import { UserProfileLink } from "@/components/hope-feed/UserProfileLink";
@@ -8,7 +11,17 @@ import { UserAvatar } from "@/components/profile/UserAvatar";
 import { HopePostComposer } from "@/components/hope-feed/HopePostComposer";
 import { HopeImageMagnifierProvider } from "@/components/hope-feed/ImageCursorMagnifier";
 import { FeedSubNav, type FeedViewTab } from "@/components/hope-feed/FeedSubNav";
-import { ContactSearchView } from "@/components/hope-feed/ContactSearchView";
+
+const ContactSearchView = lazy(() =>
+  import("@/components/hope-feed/ContactSearchView").then((m) => ({
+    default: m.ContactSearchView,
+  })),
+);
+const IdeaGalleryView = lazy(() =>
+  import("@/components/ideation/IdeaGalleryView").then((m) => ({
+    default: m.IdeaGalleryView,
+  })),
+);
 import { useAuth } from "@/context/AuthContext";
 import { profileFromPost } from "@/data/seed-hope-posts";
 import { useFeedScrollSpy } from "@/hooks/useFeedScrollSpy";
@@ -19,13 +32,27 @@ import {
   createHopePost,
   fetchHopeComments,
   fetchHopePosts,
+  hopeQueryKeys,
   readHopePostsFromLocalStorage,
 } from "@/services/hope-posts";
 import { fetchGoalStatsForUsers } from "@/services/hope-goals";
+import { markPostAsTracked, readTrackedPostIdsForUser } from "@/lib/tracked-goals-store";
+import { goalQueryKeys, useUserGoalsWithDetails } from "@/hooks/useGoalTracking";
 import { formatGoalsCompletedLabel, formatHopesLoggedLabel } from "@/lib/goal-stats";
+import type { Goal, GoalWithDetails } from "@/types/hope-goal";
 import type { HopeComment, HopePost, HopePostAttachment, HopeUserProfile } from "@/types/hope-post";
 
+type FeedSearch = { tab?: FeedViewTab | "contact-search" | "ideas" };
+
 export const Route = createFileRoute("/feed")({
+  validateSearch: (search: Record<string, unknown>): FeedSearch => ({
+    tab:
+      search.tab === "ideas"
+        ? "ideas"
+        : search.tab === "contact-search"
+          ? "contact-search"
+          : "feed",
+  }),
   head: () => ({
     meta: [
       { title: "Social Hope Feed — Pivoton Timeline" },
@@ -59,22 +86,41 @@ function formatHopeStatus(status: HopePost["hope_status"]): string | null {
   return status === "in_progress" ? "in progress" : status;
 }
 
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+function TabLoadingFallback() {
+  return (
+    <div className="flex min-h-[240px] items-center justify-center text-sm text-muted-foreground">
+      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+      Loading…
+    </div>
+  );
 }
 
 function Feed() {
   const { user, openAuthModal } = useAuth();
-  const [posts, setPosts] = useState<HopePost[]>(() =>
-    typeof window === "undefined" ? [] : readHopePostsFromLocalStorage(),
-  );
+  const queryClient = useQueryClient();
   const [commentsByPost, setCommentsByPost] = useState<Record<string, HopeComment[]>>({});
-  const [isLoading, setIsLoading] = useState(() =>
-    typeof window === "undefined" ? true : readHopePostsFromLocalStorage().length === 0,
-  );
   const [isPosting, setIsPosting] = useState(false);
   const [layoutKey, setLayoutKey] = useState(0);
-  const [activeView, setActiveView] = useState<FeedViewTab>("feed");
+  const { tab: activeView = "feed" } = Route.useSearch();
+  const [goalsReady, setGoalsReady] = useState(false);
+
+  const postsQuery = useQuery({
+    queryKey: hopeQueryKeys.posts,
+    queryFn: fetchHopePosts,
+    placeholderData: () =>
+      typeof window === "undefined" ? [] : readHopePostsFromLocalStorage(),
+    staleTime: 30_000,
+  });
+
+  const commentsQuery = useQuery({
+    queryKey: hopeQueryKeys.comments,
+    queryFn: fetchHopeComments,
+    staleTime: 30_000,
+  });
+
+  const posts = postsQuery.data ?? [];
+  const isInitialLoad = postsQuery.isLoading && posts.length === 0;
+  const isSyncing = postsQuery.isFetching && !postsQuery.isLoading;
 
   const catalogQuery = useQuery({
     queryKey: ["erp-inventory"],
@@ -84,6 +130,34 @@ function Feed() {
   const catalog = catalogQuery.data?.items ?? [];
 
   const postIds = useMemo(() => posts.map((p) => p.id), [posts]);
+  const userGoalsQuery = useUserGoalsWithDetails(
+    user?.id ?? "",
+    posts,
+    Boolean(user?.id) && goalsReady,
+  );
+
+  const goalsByPostId = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const goal of userGoalsQuery.data ?? []) {
+      map.set(goal.post_id, true);
+    }
+    if (user?.id) {
+      const postIdSet = new Set(postIds);
+      for (const postId of readTrackedPostIdsForUser(user.id)) {
+        if (postIdSet.has(postId)) map.set(postId, true);
+      }
+    }
+    return map;
+  }, [userGoalsQuery.data, user?.id, postIds]);
+
+  const goalsWithDetailsByPostId = useMemo(() => {
+    const map = new Map<string, GoalWithDetails>();
+    for (const goal of userGoalsQuery.data ?? []) {
+      map.set(goal.post_id, goal);
+    }
+    return map;
+  }, [userGoalsQuery.data]);
+
   const { activePostId, setPostRef, refreshScrollSpy } = useFeedScrollSpy(postIds, layoutKey);
 
   const handleThreadLayoutChange = useCallback(() => {
@@ -108,31 +182,26 @@ function Feed() {
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [posts, activePost]);
 
-  const authorIds = useMemo(() => [...new Set(posts.map((post) => post.user_id))], [posts]);
-
   const goalStatsQuery = useQuery({
-    queryKey: ["user-goal-stats", authorIds.slice().sort().join(",")],
-    queryFn: () => fetchGoalStatsForUsers(authorIds),
-    enabled: authorIds.length > 0,
-    staleTime: 30_000,
+    queryKey: ["user-goal-stats", activeProfile?.id ?? ""],
+    queryFn: () =>
+      activeProfile ? fetchGoalStatsForUsers([activeProfile.id]) : Promise.resolve({}),
+    enabled: goalsReady && Boolean(activeProfile?.id),
+    staleTime: 60_000,
   });
 
   const goalStatsByUser = goalStatsQuery.data ?? {};
 
-  const loadPosts = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [all, comments] = await Promise.all([fetchHopePosts(), fetchHopeComments()]);
-      setPosts(all);
-      setCommentsByPost(groupCommentsByPost(comments));
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    if (commentsQuery.data) {
+      setCommentsByPost(groupCommentsByPost(commentsQuery.data));
     }
-  }, []);
+  }, [commentsQuery.data]);
 
   useEffect(() => {
-    void loadPosts();
-  }, [loadPosts]);
+    const frame = requestAnimationFrame(() => setGoalsReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const handleAddComment = useCallback(
     (postId: string, comment: HopeComment) => {
@@ -161,15 +230,19 @@ function Feed() {
 
   const handlePostUpdated = useCallback(
     (updated: HopePost) => {
-      setPosts((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)));
+      queryClient.setQueryData<HopePost[]>(hopeQueryKeys.posts, (prev) =>
+        (prev ?? []).map((entry) => (entry.id === updated.id ? updated : entry)),
+      );
       handleThreadLayoutChange();
     },
-    [handleThreadLayoutChange],
+    [handleThreadLayoutChange, queryClient],
   );
 
   const handlePostDeleted = useCallback(
     (postId: string) => {
-      setPosts((prev) => prev.filter((entry) => entry.id !== postId));
+      queryClient.setQueryData<HopePost[]>(hopeQueryKeys.posts, (prev) =>
+        (prev ?? []).filter((entry) => entry.id !== postId),
+      );
       setCommentsByPost((prev) => {
         const next = { ...prev };
         delete next[postId];
@@ -177,7 +250,42 @@ function Feed() {
       });
       handleThreadLayoutChange();
     },
-    [handleThreadLayoutChange],
+    [handleThreadLayoutChange, queryClient],
+  );
+
+  const handleGoalConverted = useCallback(
+    (goal: GoalWithDetails) => {
+      if (!user?.id) return;
+      const savedGoal: Goal = {
+        id: goal.id,
+        user_id: goal.user_id,
+        post_id: goal.post_id,
+        title: goal.title,
+        status: goal.status,
+        created_at: goal.created_at,
+      };
+
+      queryClient.setQueryData<GoalWithDetails[]>(
+        goalQueryKeys.userGoals(user.id),
+        (current) => {
+          const list = current ?? [];
+          return [goal, ...list.filter((item) => item.post_id !== goal.post_id)];
+        },
+      );
+
+      queryClient.setQueriesData<Goal[]>({ queryKey: ["goals-by-post-ids"] }, (current) => {
+        const list = current ?? [];
+        return [savedGoal, ...list.filter((item) => item.post_id !== savedGoal.post_id)];
+      });
+
+      queryClient.setQueryData<Goal | null>(
+        goalQueryKeys.goalForPost(goal.post_id, user.id),
+        savedGoal,
+      );
+
+      markPostAsTracked(user.id, goal.post_id);
+    },
+    [queryClient, user?.id],
   );
 
   const handlePost = async (input: {
@@ -203,7 +311,7 @@ function Feed() {
         marketplace_link: input.marketplace_link,
         marketplace_links: input.marketplace_links,
       });
-      setPosts((prev) => [post, ...prev]);
+      queryClient.setQueryData<HopePost[]>(hopeQueryKeys.posts, (prev) => [post, ...(prev ?? [])]);
       toast.success("Hope posted to your timeline");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
@@ -216,15 +324,26 @@ function Feed() {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-16">
-      <FeedSubNav activeTab={activeView} onTabChange={setActiveView} />
+      <FeedSubNav activeTab={activeView} />
 
-      {activeView === "contact-search" ? (
-        <ContactSearchView
-          posts={posts}
-          commentsByPost={commentsByPost}
-          user={user}
-          isLoading={isLoading}
-        />
+      {activeView === "ideas" ? (
+        <Suspense fallback={<TabLoadingFallback />}>
+          <IdeaGalleryView
+            currentUserId={user?.id}
+            currentUserName={user?.fullName}
+            currentUserAvatar={user?.avatar}
+            onRequireAuth={() => openAuthModal("Sign in to rate and comment on ideas.")}
+          />
+        </Suspense>
+      ) : activeView === "contact-search" ? (
+        <Suspense fallback={<TabLoadingFallback />}>
+          <ContactSearchView
+            posts={posts}
+            commentsByPost={commentsByPost}
+            user={user}
+            isLoading={isInitialLoad}
+          />
+        </Suspense>
       ) : (
         <div className="grid grid-cols-12 gap-8">
           {/* Left — scrollable feed stream (~8 cols) */}
@@ -239,7 +358,6 @@ function Feed() {
               <HopePostComposer
                 userId={user?.id ?? null}
                 isAuthenticated={Boolean(user)}
-                isUuidUser={Boolean(user && isUuid(user.id))}
                 isPosting={isPosting}
                 catalog={catalog}
                 catalogLoading={catalogQuery.isLoading}
@@ -248,31 +366,45 @@ function Feed() {
               />
 
               <div className="mt-10 space-y-6">
-                {isLoading ? (
+                {isInitialLoad ? (
                   <p className="text-sm text-muted-foreground">Loading hopes…</p>
                 ) : posts.length === 0 ? (
                   <p className="panel p-6 text-sm text-muted-foreground">
                     No hopes posted yet. Be the first to share an intention.
                   </p>
                 ) : (
-                  posts.map((post) => (
-                    <HopePostCard
-                      key={post.id}
-                      post={post}
-                      catalog={catalog}
-                      catalogLoading={catalogQuery.isLoading}
-                      comments={commentsByPost[post.id] ?? []}
-                      ref={setPostRef(post.id)}
-                      isActive={post.id === activePostId}
-                      currentUserId={user?.id ?? null}
-                      onPostUpdated={handlePostUpdated}
-                      onPostDeleted={handlePostDeleted}
-                      onThreadLayoutChange={handleThreadLayoutChange}
-                      onCommentAdded={(c) => handleAddComment(post.id, c)}
-                      onCommentReplaced={(tempId, saved) => handleReplaceComment(post.id, tempId, saved)}
-                      onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
+                  <>
+                    {isSyncing ? (
+                      <p className="text-xs text-muted-foreground">Syncing latest hopes…</p>
+                    ) : null}
+                    <HopeFeedTimeline
+                      items={posts}
+                      getKey={(post) => post.id}
+                      renderItem={(post) => (
+                        <HopePostCard
+                          post={post}
+                          catalog={catalog}
+                          catalogLoading={catalogQuery.isLoading}
+                          comments={commentsByPost[post.id] ?? []}
+                          ref={setPostRef(post.id)}
+                          isActive={post.id === activePostId}
+                          currentUserId={user?.id ?? null}
+                          onPostUpdated={handlePostUpdated}
+                          onPostDeleted={handlePostDeleted}
+                          onThreadLayoutChange={handleThreadLayoutChange}
+                          onCommentAdded={(c) => handleAddComment(post.id, c)}
+                          onCommentReplaced={(tempId, saved) =>
+                            handleReplaceComment(post.id, tempId, saved)
+                          }
+                          onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
+                          goalForPost={goalsWithDetailsByPostId.get(post.id) ?? null}
+                          initialGoalTracked={goalsByPostId.get(post.id) ?? false}
+                          skipGoalLookup={Boolean(user?.id && goalsReady)}
+                          onGoalConverted={handleGoalConverted}
+                        />
+                      )}
                     />
-                  ))
+                  </>
                 )}
               </div>
             </HopeImageMagnifierProvider>

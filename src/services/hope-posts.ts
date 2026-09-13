@@ -26,6 +26,15 @@ const LOCAL_ATTACHMENT_CACHE_KEY = "pivoton-hope-attachment-cache";
 const LOCAL_PENDING_POSTS_KEY = "pivoton-hope-posts-pending";
 const INLINE_ATTACHMENT_URL_PREFIX = "inline://";
 
+export const hopeQueryKeys = {
+  posts: ["hope-posts"] as const,
+  comments: ["hope-comments"] as const,
+  userPosts: (userId: string, authorName?: string | null) =>
+    ["user-hopes", userId, authorName ?? null] as const,
+};
+
+let localSeedEnsured = false;
+
 function readAttachmentBlobs(): Record<string, HopePostAttachment[]> {
   if (typeof window === "undefined") return {};
   try {
@@ -91,11 +100,18 @@ function removeAttachmentCache(postId: string) {
   writeAttachmentCache(cache);
 }
 
-function applyAttachmentCache(post: HopePost): HopePost {
-  const cached = readAttachmentCache()[post.id];
+function applyAttachmentCacheWith(
+  post: HopePost,
+  attachmentCache: Record<string, HopePostAttachment[]>,
+): HopePost {
+  const cached = attachmentCache[post.id];
   const resolved = resolveHopePostAttachments(post);
   const attachments = mergeAttachmentLists(resolved, cached) ?? cached ?? resolved;
   return normalizeHopePost({ ...post, attachments: attachments.length > 0 ? attachments : undefined });
+}
+
+function applyAttachmentCache(post: HopePost): HopePost {
+  return applyAttachmentCacheWith(post, readAttachmentCache());
 }
 
 function pickBestAttachments(remote: HopePost, local: HopePost): HopePostAttachment[] | undefined {
@@ -447,8 +463,80 @@ function sortPosts(posts: HopePost[]): HopePost[] {
   );
 }
 
+let seedHopePostsPromise: Promise<void> | null = null;
+
+/** Synchronous local seed so cold starts can render posts before any network I/O. */
+export function ensureLocalHopeSeedSync(): void {
+  if (typeof window === "undefined" || localSeedEnsured) return;
+
+  let local = readLocalPosts();
+  let localComments = readLocalComments();
+  const needsPosts = local.length < 15;
+  const needsComments = localComments.length < 20;
+
+  if (needsPosts) {
+    const seed = generateSeedHopePosts();
+    const existingIds = new Set(local.map((p) => p.id));
+    local = sortPosts([...local, ...seed.filter((p) => !existingIds.has(p.id))]);
+    writeLocalPostsSafe(local);
+  }
+
+  if (needsComments) {
+    const commentSeed = generateSeedHopeComments();
+    const existingCommentIds = new Set(localComments.map((c) => c.id));
+    localComments = [
+      ...localComments,
+      ...commentSeed.filter((c) => !existingCommentIds.has(c.id)),
+    ];
+    writeLocalComments(localComments);
+  }
+
+  localSeedEnsured = true;
+}
+
+function filterPostsForUser(
+  all: HopePost[],
+  userId: string,
+  authorName?: string | null,
+): HopePost[] {
+  const targetUserId = userId.trim().toLowerCase();
+  const byUserId = all.filter((post) => post.user_id.trim().toLowerCase() === targetUserId);
+
+  const authorKey = authorName?.trim().toLowerCase();
+  if (!authorKey) return byUserId;
+
+  const orphanPosts = all.filter(
+    (post) =>
+      post.user_id.trim().toLowerCase() !== targetUserId &&
+      post.author_name.trim().toLowerCase() === authorKey &&
+      (post.id.startsWith("local-") || !isUuid(post.user_id)),
+  );
+
+  return orphanPosts.length > 0 ? mergePosts(byUserId, orphanPosts) : byUserId;
+}
+
+/** Instant profile timeline from cached feed posts — no network. */
+export function readUserHopePostsFromLocalStorage(
+  userId: string,
+  authorName?: string | null,
+): HopePost[] {
+  ensureLocalHopeSeedSync();
+  const attachmentCache = readAttachmentCache();
+  const all = sortPosts(
+    [...readLocalPosts(), ...readPendingPosts()].map((post) =>
+      applyAttachmentCacheWith(post, attachmentCache),
+    ),
+  );
+  return sortPosts(
+    enrichHopePostsWithMedia(filterPostsForUser(all, userId, authorName)).map((post) =>
+      normalizeHopePost(post),
+    ),
+  );
+}
+
 /** Seeds localStorage with mock posts and comment threads when data is missing. */
-export async function seedHopePostsIfEmpty(): Promise<void> {
+async function seedHopePostsIfEmptyInternal(): Promise<void> {
+  ensureLocalHopeSeedSync();
   if (typeof window === "undefined") return;
 
   let local = readLocalPosts();
@@ -494,6 +582,15 @@ export async function seedHopePostsIfEmpty(): Promise<void> {
   localStorage.setItem(LOCAL_SEED_KEY, "1");
 }
 
+/** Deduplicate concurrent seed checks (feed loads posts + comments in parallel). */
+export async function seedHopePostsIfEmpty(): Promise<void> {
+  if (typeof window === "undefined") return;
+  seedHopePostsPromise ??= seedHopePostsIfEmptyInternal().finally(() => {
+    seedHopePostsPromise = null;
+  });
+  await seedHopePostsPromise;
+}
+
 const HOPE_POSTS_FULL_SELECT =
   "id, user_id, author_name, author_avatar, job_role, content, likes_count, created_at, edited_at, hope_status, attachments, marketplace_link, marketplace_links, latitude, longitude, location_label";
 
@@ -527,7 +624,13 @@ async function fetchHopePostsFromSupabase(
 
 /** Synchronous read for instant feed hydration before async Supabase fetch. */
 export function readHopePostsFromLocalStorage(): HopePost[] {
-  return sortPosts([...readLocalPosts(), ...readPendingPosts()].map(applyAttachmentCache));
+  ensureLocalHopeSeedSync();
+  const attachmentCache = readAttachmentCache();
+  return sortPosts(
+    [...readLocalPosts(), ...readPendingPosts()].map((post) =>
+      applyAttachmentCacheWith(post, attachmentCache),
+    ),
+  );
 }
 
 async function backfillRemoteAttachments(
@@ -552,19 +655,56 @@ async function backfillRemoteAttachments(
   }
 }
 
+async function fetchHopePostsForUserFromSupabase(
+  supabase: NonNullable<ReturnType<typeof getSupabase>>,
+  userId: string,
+): Promise<HopePost[] | null> {
+  const full = await supabase
+    .from("hope_posts")
+    .select(HOPE_POSTS_FULL_SELECT)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (!full.error && full.data) {
+    return full.data.map(mapRow);
+  }
+
+  if (!isSchemaMismatchError(full.error)) {
+    return null;
+  }
+
+  const fallback = await supabase
+    .from("hope_posts")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (!fallback.error && fallback.data) {
+    return fallback.data.map(mapRow);
+  }
+
+  return null;
+}
+
 export async function fetchHopePosts(): Promise<HopePost[]> {
-  await seedHopePostsIfEmpty();
+  ensureLocalHopeSeedSync();
 
   const supabase = getSupabase();
-  const remote = supabase ? await fetchHopePostsFromSupabase(supabase) : null;
+  const [, remote] = await Promise.all([
+    seedHopePostsIfEmpty(),
+    supabase ? fetchHopePostsFromSupabase(supabase) : Promise.resolve(null),
+  ]);
 
   // Re-read local after the network round-trip so edits during fetch are not overwritten.
   const local = readLocalPosts();
   const pending = readPendingPosts();
   const remotePosts = remote ?? [];
   const remoteById = new Map(remotePosts.map((post) => [post.id, post]));
+  const attachmentCache = readAttachmentCache();
 
-  const merged = mergePosts(remotePosts, [...local, ...pending]).map(applyAttachmentCache);
+  const merged = mergePosts(remotePosts, [...local, ...pending]).map((post) =>
+    applyAttachmentCacheWith(post, attachmentCache),
+  );
   const enriched = enrichHopePostsWithMedia(sortPosts(merged)).map((post) => normalizeHopePost(post));
 
   if (supabase) {
@@ -583,26 +723,32 @@ export async function fetchUserHopePosts(
   userId: string,
   options?: { authorName?: string | null },
 ): Promise<HopePost[]> {
-  await seedHopePostsIfEmpty();
-  const all = await fetchHopePosts();
-  const targetUserId = userId.trim().toLowerCase();
+  ensureLocalHopeSeedSync();
 
-  const byUserId = all.filter((post) => post.user_id.trim().toLowerCase() === targetUserId);
+  const supabase = getSupabase();
+  const localFiltered = filterPostsForUser(readHopePostsFromLocalStorage(), userId, options?.authorName);
 
-  let combined = byUserId;
-  const authorKey = options?.authorName?.trim().toLowerCase();
-  if (authorKey) {
-    const orphanPosts = all.filter(
-      (post) =>
-        post.user_id.trim().toLowerCase() !== targetUserId &&
-        post.author_name.trim().toLowerCase() === authorKey &&
-        (post.id.startsWith("local-") || !isUuid(post.user_id)),
+  if (!supabase) {
+    return sortPosts(
+      enrichHopePostsWithMedia(localFiltered).map((post) => normalizeHopePost(post)),
     );
-    if (orphanPosts.length > 0) {
-      combined = mergePosts(byUserId, orphanPosts);
-    }
   }
 
+  const [, remoteUserPosts] = await Promise.all([
+    seedHopePostsIfEmpty(),
+    fetchHopePostsForUserFromSupabase(supabase, userId),
+  ]);
+
+  if (remoteUserPosts) {
+    const attachmentCache = readAttachmentCache();
+    const merged = mergePosts(remoteUserPosts, localFiltered).map((post) =>
+      applyAttachmentCacheWith(post, attachmentCache),
+    );
+    return sortPosts(enrichHopePostsWithMedia(merged).map((post) => normalizeHopePost(post)));
+  }
+
+  const all = await fetchHopePosts();
+  const combined = filterPostsForUser(all, userId, options?.authorName);
   return sortPosts(enrichHopePostsWithMedia(combined).map((post) => normalizeHopePost(post)));
 }
 

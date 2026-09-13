@@ -24,10 +24,12 @@ import { HangoutSchedulingModal } from "@/components/hangout/HangoutSchedulingMo
 import { PeerCallModal } from "@/components/chat/PeerCallModal";
 import { PremiumCallUpgradeModal } from "@/components/chat/PremiumCallUpgradeModal";
 import { AuthProvider } from "@/context/AuthContext";
+import { UserGoalHydrationBridge } from "@/components/providers/UserGoalHydrationBridge";
 import { ProfileAvatarProvider } from "@/context/ProfileAvatarContext";
 import { UserBalanceProvider } from "@/context/UserBalanceContext";
 import { TradingGatewayProvider } from "@/context/TradingGatewayContext";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { LiquidGlassTransitionLayout } from "@/components/ui/liquid-glass";
 
 
 function NotFoundComponent() {
@@ -141,12 +143,14 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <GrowthBookAppProvider>
         <AuthProvider>
+          <UserGoalHydrationBridge />
           <ProfileAvatarProvider>
           <ChatProvider>
             <HangoutProvider>
               <UserBalanceProvider>
                 <TradingGatewayProvider>
-                  <div className="flex min-h-screen flex-col">
+                  <LiquidGlassTransitionLayout>
+                  <div id="app-root" className="flex min-h-screen flex-col">
                     <SiteHeader />
                     <main className="flex-1">
                       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
@@ -162,6 +166,7 @@ function RootComponent() {
                   <Toaster position="top-center" />
                   <Analytics />
                   <SpeedInsights />
+                  </LiquidGlassTransitionLayout>
                 </TradingGatewayProvider>
               </UserBalanceProvider>
             </HangoutProvider>

@@ -1,9 +1,23 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Lightbulb, Loader2, Wand2 } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { HopePostCard } from "@/components/hope-feed/HopePostCard";
-import { HorizontalBranchGoalTimeline } from "@/components/hope-feed/HorizontalBranchGoalTimeline";
+import { HopeFeedTimeline } from "@/components/hope-feed/HopeFeedTimeline";
+
+const IdeationStudio = lazy(() =>
+  import("@/components/ideation/IdeationStudio").then((m) => ({ default: m.IdeationStudio })),
+);
+const IdeaTimelinePanel = lazy(() =>
+  import("@/components/ideation/IdeaTimelinePanel").then((m) => ({
+    default: m.IdeaTimelinePanel,
+  })),
+);
+const HorizontalBranchGoalTimeline = lazy(() =>
+  import("@/components/hope-feed/HorizontalBranchGoalTimeline").then((m) => ({
+    default: m.HorizontalBranchGoalTimeline,
+  })),
+);
 import { HopeImageMagnifierProvider } from "@/components/hope-feed/ImageCursorMagnifier";
 import { UserProfileHeader } from "@/components/hope-feed/UserProfileHeader";
 import { ProfileConnectionsPanel } from "@/components/connections/ProfileConnectionsPanel";
@@ -16,12 +30,18 @@ import { deriveUserHandle } from "@/lib/user-handle";
 import { groupCommentsByPost } from "@/lib/comment-tree";
 import { isGoalWithDetailsCompleted } from "@/lib/goal-stats";
 import { fetchErpInventory } from "@/lib/pivoton-erp";
-import { fetchHopeComments, fetchUserHopePosts } from "@/services/hope-posts";
+import {
+  fetchHopeComments,
+  fetchUserHopePosts,
+  hopeQueryKeys,
+  readUserHopePostsFromLocalStorage,
+} from "@/services/hope-posts";
 import { fetchUserAvatarGlb } from "@/services/user-map-profiles";
 import { fetchUserProfile } from "@/services/user-profiles";
-import { fetchUserGoalsWithDetails } from "@/services/hope-goals";
+import { goalQueryKeys, useUserGoalsWithDetails } from "@/hooks/useGoalTracking";
+import { isPostTracked, markPostAsTracked } from "@/lib/tracked-goals-store";
 import type { HopeComment, HopePost } from "@/types/hope-post";
-import type { GoalWithDetails } from "@/types/hope-goal";
+import type { Goal, GoalWithDetails } from "@/types/hope-goal";
 import type { UserProfileView } from "@/types/user-profile";
 import type { ProfileAvatarMedia } from "@/lib/profile-avatar-media";
 
@@ -50,10 +70,19 @@ function profileFromAuthUser(
 
 type ProfileSearch = {
   postId?: string;
-  tab?: "timeline" | "goals" | "goal-tracker" | "connections";
+  tab?: "timeline" | "goals" | "goal-tracker" | "connections" | "ideation" | "ideas";
 };
 
 const FOCUS_HIGHLIGHT_MS = 4000;
+
+function ProfileTabFallback() {
+  return (
+    <div className="mt-6 flex min-h-[200px] items-center justify-center text-sm text-muted-foreground">
+      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+      Loading…
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/profile/$userId")({
   validateSearch: (search: Record<string, unknown>): ProfileSearch => ({
@@ -61,9 +90,13 @@ export const Route = createFileRoute("/profile/$userId")({
     tab:
       search.tab === "connections"
         ? "connections"
-        : search.tab === "goals" || search.tab === "goal-tracker"
-          ? "goals"
-          : "timeline",
+        : search.tab === "ideation"
+          ? "ideation"
+          : search.tab === "ideas"
+            ? "ideas"
+            : search.tab === "goals" || search.tab === "goal-tracker"
+              ? "goals"
+              : "timeline",
   }),
   head: ({ params }) => ({
     meta: [
@@ -81,20 +114,20 @@ function UserProfilePage() {
   const { userId } = Route.useParams();
   const { postId: targetPostId, tab: profileTab } = Route.useSearch();
   const navigate = useNavigate();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, openAuthModal } = useAuth();
   const { getAvatarMedia, publishAvatarMedia } = useProfileAvatar();
   const [posts, setPosts] = useState<HopePost[]>([]);
   const [commentsByPost, setCommentsByPost] = useState<Record<string, HopeComment[]>>({});
   const [focusedPostId, setFocusedPostId] = useState<string | null>(targetPostId ?? null);
   const [avatarGlbUrl, setAvatarGlbUrl] = useState<string | null>(null);
   const [avatarMedia, setAvatarMedia] = useState<ProfileAvatarMedia | null>(null);
-  const [goals, setGoals] = useState<GoalWithDetails[]>([]);
+  const queryClient = useQueryClient();
 
   const isOwnProfile = user?.id === userId;
   const profileAuthorName = isOwnProfile ? user?.fullName : undefined;
 
   const timelineQuery = useQuery({
-    queryKey: ["user-hopes", userId, profileAuthorName ?? null],
+    queryKey: hopeQueryKeys.userPosts(userId, profileAuthorName ?? null),
     queryFn: async () => {
       const [userPosts, comments] = await Promise.all([
         fetchUserHopePosts(userId, { authorName: profileAuthorName }),
@@ -102,7 +135,13 @@ function UserProfilePage() {
       ]);
       return { posts: userPosts, commentsByPost: groupCommentsByPost(comments) };
     },
+    placeholderData: () => {
+      const cachedPosts = readUserHopePostsFromLocalStorage(userId, profileAuthorName);
+      if (cachedPosts.length === 0) return undefined;
+      return { posts: cachedPosts, commentsByPost: {} as Record<string, HopeComment[]> };
+    },
     enabled: Boolean(userId) && !authLoading,
+    staleTime: 60_000,
   });
 
   const profileQuery = useQuery({
@@ -120,14 +159,17 @@ function UserProfilePage() {
         posts: timelineQuery.data?.posts ?? [],
         authorName: profileAuthorName,
       }),
-    enabled: Boolean(userId) && !authLoading && !timelineQuery.isLoading,
+    enabled: Boolean(userId) && !authLoading,
+    staleTime: 60_000,
   });
 
-  const goalsQuery = useQuery({
-    queryKey: ["user-goals", userId, timelineQuery.data?.posts.length ?? 0],
-    queryFn: () => fetchUserGoalsWithDetails(userId, timelineQuery.data?.posts ?? []),
-    enabled: Boolean(timelineQuery.data),
-  });
+  const goalsQuery = useUserGoalsWithDetails(
+    userId,
+    timelineQuery.data?.posts ?? [],
+    Boolean(timelineQuery.data),
+  );
+
+  const goals = goalsQuery.data ?? [];
 
   const catalogQuery = useQuery({
     queryKey: ["erp-inventory"],
@@ -139,6 +181,7 @@ function UserProfilePage() {
     queryKey: ["user-avatar-glb", userId],
     queryFn: () => fetchUserAvatarGlb(userId),
     enabled: Boolean(userId),
+    staleTime: 120_000,
   });
 
   const profile = profileQuery.data ?? null;
@@ -148,9 +191,8 @@ function UserProfilePage() {
   const timelineReady = timelineQuery.isSuccess;
   const isLoading =
     authLoading ||
-    profileQuery.isLoading ||
-    timelineLoading ||
-    (timelineReady && goalsQuery.isLoading);
+    (profileQuery.isLoading && !profileQuery.data) ||
+    (timelineLoading && !timelineQuery.data);
 
   const joinDateFromPosts = useMemo(() => {
     if (posts.length === 0) return null;
@@ -199,11 +241,6 @@ function UserProfilePage() {
     setPosts(timelineQuery.data.posts);
     setCommentsByPost(timelineQuery.data.commentsByPost);
   }, [timelineQuery.data]);
-
-  useEffect(() => {
-    if (!goalsQuery.data) return;
-    setGoals(goalsQuery.data);
-  }, [goalsQuery.data]);
 
   useEffect(() => {
     setAvatarGlbUrl(avatarGlbQuery.data ?? null);
@@ -291,26 +328,41 @@ function UserProfilePage() {
 
   const handleGoalConverted = useCallback(
     (goal: GoalWithDetails) => {
-      setGoals((prev) => {
-        const without = prev.filter((item) => item.post_id !== goal.post_id);
-        return [goal, ...without];
+      const savedGoal: Goal = {
+        id: goal.id,
+        user_id: goal.user_id,
+        post_id: goal.post_id,
+        title: goal.title,
+        status: goal.status,
+        created_at: goal.created_at,
+      };
+
+      queryClient.setQueryData<GoalWithDetails[]>(goalQueryKeys.userGoals(userId), (current) => {
+        const list = current ?? [];
+        return [goal, ...list.filter((item) => item.post_id !== goal.post_id)];
       });
-      void navigate({
-        to: "/profile/$userId",
-        params: { userId },
-        search: { tab: "goals" },
+
+      queryClient.setQueriesData<Goal[]>({ queryKey: ["goals-by-post-ids"] }, (current) => {
+        const list = current ?? [];
+        return [savedGoal, ...list.filter((item) => item.post_id !== savedGoal.post_id)];
       });
+
+      queryClient.setQueryData<Goal | null>(
+        goalQueryKeys.goalForPost(goal.post_id, userId),
+        savedGoal,
+      );
+
+      markPostAsTracked(userId, goal.post_id);
     },
-    [navigate, userId],
+    [queryClient, userId],
   );
 
-  const viewGoalsTab = useCallback(() => {
-    void navigate({
-      to: "/profile/$userId",
-      params: { userId },
-      search: { tab: "goals" },
-    });
-  }, [navigate, userId]);
+  const handleGoalsChange = useCallback(
+    (nextGoals: GoalWithDetails[]) => {
+      queryClient.setQueryData(goalQueryKeys.userGoals(userId), nextGoals);
+    },
+    [queryClient, userId],
+  );
 
   const goalsByPostId = useMemo(() => {
     const map = new Map<string, GoalWithDetails>();
@@ -320,11 +372,23 @@ function UserProfilePage() {
     return map;
   }, [goals]);
 
+  const isPostGoalTracked = useCallback(
+    (postId: string) =>
+      goalsByPostId.has(postId) ||
+      (isOwnProfile && isPostTracked(userId, postId)),
+    [goalsByPostId, isOwnProfile, userId],
+  );
+
   const notFound = !isLoading && !effectiveProfile;
   const activeTab = profileTab ?? "timeline";
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16">
+    <div
+      className={cn(
+        "mx-auto px-5 py-16",
+        activeTab === "ideation" || activeTab === "ideas" ? "max-w-7xl" : "max-w-3xl",
+      )}
+    >
       <Button asChild variant="ghost" size="sm" className="mb-6 -ml-2">
         <Link to="/feed">
           <ArrowLeft className="mr-1.5 h-4 w-4" />
@@ -405,9 +469,57 @@ function UserProfilePage() {
                 Connections
               </Link>
             )}
+            {isOwnProfile && (
+              <Link
+                to="/profile/$userId"
+                params={{ userId }}
+                search={{ tab: "ideation" }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors",
+                  activeTab === "ideation"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                Ideation
+              </Link>
+            )}
+            <Link
+              to="/profile/$userId"
+              params={{ userId }}
+              search={{ tab: "ideas" }}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors",
+                activeTab === "ideas"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              Ideas
+            </Link>
           </div>
 
-          {activeTab === "connections" && isOwnProfile ? (
+          {activeTab === "ideas" ? (
+            <Suspense fallback={<ProfileTabFallback />}>
+              <IdeaTimelinePanel
+                userId={userId}
+                userName={effectiveProfile.fullName}
+                isOwnProfile={isOwnProfile}
+                currentUserId={user?.id}
+                currentUserName={user?.fullName}
+                currentUserAvatar={user?.avatar}
+                onRequireAuth={() => openAuthModal("Sign in to rate and comment on ideas.")}
+              />
+            </Suspense>
+          ) : activeTab === "ideation" && isOwnProfile ? (
+            <div className="mt-6 rounded-2xl border border-slate-700/60 bg-[#0f172a] p-6 sm:p-8">
+              <Suspense fallback={<ProfileTabFallback />}>
+                <IdeationStudio />
+              </Suspense>
+            </div>
+          ) : activeTab === "connections" && isOwnProfile ? (
             <div className="mt-6">
               <h2 className="text-lg font-semibold">Connections</h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -419,14 +531,16 @@ function UserProfilePage() {
             </div>
           ) : activeTab === "goals" ? (
             <div className="mt-10">
-              <HorizontalBranchGoalTimeline
-                goals={goals}
-                posts={posts}
-                catalog={catalog}
-                currentUserId={user?.id ?? null}
-                profileUserId={userId}
-                onGoalsChange={setGoals}
-              />
+              <Suspense fallback={<ProfileTabFallback />}>
+                <HorizontalBranchGoalTimeline
+                  goals={goals}
+                  posts={posts}
+                  catalog={catalog}
+                  currentUserId={user?.id ?? null}
+                  profileUserId={userId}
+                  onGoalsChange={handleGoalsChange}
+                />
+              </Suspense>
             </div>
           ) : (
           <div className="mt-10">
@@ -437,7 +551,7 @@ function UserProfilePage() {
 
             <HopeImageMagnifierProvider>
               <div className="mt-6 space-y-6">
-                {timelineLoading ? (
+                {timelineLoading && posts.length === 0 ? (
                   <>
                     <PostSkeleton />
                     <PostSkeleton />
@@ -464,29 +578,33 @@ function UserProfilePage() {
                     </p>
                   </div>
                 ) : (
-                  posts.map((post) => (
-                    <HopePostCard
-                      key={post.id}
-                      post={post}
-                      catalog={catalog}
-                      catalogLoading={catalogQuery.isLoading}
-                      comments={commentsByPost[post.id] ?? []}
-                      isActive={false}
-                      isFocused={post.id === focusedPostId}
-                      currentUserId={user?.id ?? null}
-                      onPostUpdated={handlePostUpdated}
-                      onPostDeleted={handlePostDeleted}
-                      onThreadLayoutChange={handleThreadLayoutChange}
-                      onCommentAdded={(c) => handleAddComment(post.id, c)}
-                      onCommentReplaced={(tempId, saved) =>
-                        handleReplaceComment(post.id, tempId, saved)
-                      }
-                      onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
-                      goalForPost={goalsByPostId.get(post.id) ?? null}
-                      onGoalConverted={handleGoalConverted}
-                      onViewGoals={viewGoalsTab}
-                    />
-                  ))
+                  <HopeFeedTimeline
+                    items={posts}
+                    getKey={(post) => post.id}
+                    renderItem={(post) => (
+                      <HopePostCard
+                        post={post}
+                        catalog={catalog}
+                        catalogLoading={catalogQuery.isLoading}
+                        comments={commentsByPost[post.id] ?? []}
+                        isActive={false}
+                        isFocused={post.id === focusedPostId}
+                        currentUserId={user?.id ?? null}
+                        onPostUpdated={handlePostUpdated}
+                        onPostDeleted={handlePostDeleted}
+                        onThreadLayoutChange={handleThreadLayoutChange}
+                        onCommentAdded={(c) => handleAddComment(post.id, c)}
+                        onCommentReplaced={(tempId, saved) =>
+                          handleReplaceComment(post.id, tempId, saved)
+                        }
+                        onCommentRemoved={(tempId) => handleRemoveComment(post.id, tempId)}
+                        goalForPost={goalsByPostId.get(post.id) ?? null}
+                        initialGoalTracked={isPostGoalTracked(post.id)}
+                        skipGoalLookup={Boolean(timelineReady)}
+                        onGoalConverted={handleGoalConverted}
+                      />
+                    )}
+                  />
                 )}
               </div>
             </HopeImageMagnifierProvider>

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { HeroRobotAvatar } from "@/components/site/HeroRobotAvatar";
 import { Button } from "@/components/ui/button";
+import { LiquidGlassCapsule } from "@/components/ui/liquid-glass";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/")({
@@ -90,15 +91,21 @@ function Home() {
               with AI, and lets you deposit into guaranteed positions one trading day before the
               crowd. No fee on profitable trades.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Button asChild size="lg">
-                <Link to="/marketplace">
-                  Explore the marketplace <ArrowRight className="ml-1.5 h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link to="/pricing">See premium plans</Link>
-              </Button>
+            <div className="mt-9">
+              <LiquidGlassCapsule
+                primary={{
+                  label: "Explore the marketplace",
+                  to: "/marketplace",
+                  search: { tab: "deals" },
+                  variant: "primary",
+                  icon: ArrowRight,
+                }}
+                secondary={{
+                  label: "See premium plans",
+                  to: "/pricing",
+                  variant: "outline",
+                }}
+              />
             </div>
           </div>
 

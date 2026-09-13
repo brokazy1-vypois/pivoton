@@ -3,7 +3,7 @@ import { Heart, MessageCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-rea
 import { toast } from "sonner";
 import { HopeAttachedProductsWidget } from "@/components/hope-feed/HopeAttachedProductsWidget";
 import { HopeCommentThread } from "@/components/hope-feed/HopeCommentThread";
-import { LogAsGoalButton } from "@/components/hope-feed/LogAsGoalButton";
+import { GoalTrackButton } from "@/components/hope-feed/GoalTrackButton";
 import { HopePostEditor } from "@/components/hope-feed/HopePostEditor";
 import {
   HopePostMediaRow,
@@ -46,10 +46,6 @@ function formatTimeAgo(iso: string): string {
   return `${Math.floor(hrs / 24)}d`;
 }
 
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-}
-
 interface HopePostCardProps {
   post: HopePost;
   catalog: ErpInventoryItem[];
@@ -65,8 +61,9 @@ interface HopePostCardProps {
   onCommentReplaced: (tempId: string, saved: HopeComment) => void;
   onCommentRemoved: (tempId: string) => void;
   goalForPost?: GoalWithDetails | null;
+  initialGoalTracked?: boolean;
+  skipGoalLookup?: boolean;
   onGoalConverted?: (goal: GoalWithDetails) => void;
-  onViewGoals?: () => void;
 }
 
 export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function HopePostCard(
@@ -85,8 +82,9 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     onCommentReplaced,
     onCommentRemoved,
     goalForPost,
+    initialGoalTracked,
+    skipGoalLookup,
     onGoalConverted,
-    onViewGoals,
   },
   ref,
 ) {
@@ -231,7 +229,6 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
             catalog={catalog}
             catalogLoading={catalogLoading}
             userId={currentUserId}
-            isUuidUser={isUuid(currentUserId)}
             onSave={handleSave}
             onCancel={() => setIsEditing(false)}
           />
@@ -253,7 +250,11 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
         )}
 
         {!isEditing && (
-          <div className="mt-5 flex flex-wrap items-center gap-1">
+          <div
+            className="mt-5 flex flex-wrap items-center gap-1"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
             <Button variant="ghost" size="sm" className="text-muted-foreground">
               <Heart className="mr-1.5 h-3.5 w-3.5" /> {post.likes_count}
             </Button>
@@ -261,13 +262,13 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
               <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
               {replyCount > 0 ? `${replyCount} replies` : "Reply"}
             </Button>
-            <LogAsGoalButton
+            <GoalTrackButton
               post={post}
               currentUserId={currentUserId}
               attachedProductNames={attachedProducts.map((product) => product.title)}
-              existingGoal={goalForPost}
-              onConverted={onGoalConverted}
-              onViewGoals={onViewGoals}
+              initialIsTracked={Boolean(goalForPost ?? initialGoalTracked)}
+              skipGoalLookup={skipGoalLookup}
+              {...(onGoalConverted ? { onConverted: onGoalConverted } : {})}
             />
           </div>
         )}

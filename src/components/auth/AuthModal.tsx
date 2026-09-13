@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatAuthError } from "@/lib/auth-errors";
 import { useAuth, DEMO_ACCOUNTS } from "@/context/AuthContext";
 
 type ModalView = "auth" | "forgot-password";
@@ -77,7 +78,7 @@ export function AuthModal() {
       await signIn(signInEmail, signInPassword);
       toast.success("Signed in successfully");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Sign in failed");
+      toast.error(formatAuthError(err, "Sign in failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -90,7 +91,7 @@ export function AuthModal() {
       await signUp(signUpEmail, signUpPassword, signUpName);
       toast.success("Account created — welcome to Pivoton");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Sign up failed");
+      toast.error(formatAuthError(err, "Sign up failed"));
     } finally {
       setIsSubmitting(false);
     }

@@ -22,7 +22,6 @@ import { extractShoppingQuery } from "@/lib/hope-shopping-intent";
 import { searchMarketplaceProducts } from "@/lib/product-semantic-search";
 import { extractMarketplaceLinks, extractShopProductSkus } from "@/lib/shop-link-parser";
 import { cn } from "@/lib/utils";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { uploadHopePostAttachment } from "@/services/hope-post-attachments";
 import type { HopePostAttachment } from "@/types/hope-post";
 import type { ErpInventoryItem } from "@/types/erp";
@@ -30,7 +29,6 @@ import type { ErpInventoryItem } from "@/types/erp";
 interface HopePostComposerProps {
   userId: string | null;
   isAuthenticated: boolean;
-  isUuidUser: boolean;
   isPosting: boolean;
   catalog: ErpInventoryItem[];
   catalogLoading?: boolean;
@@ -53,14 +51,9 @@ interface QueuedAttachment {
 
 const UPLOAD_CONCURRENCY = 4;
 
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-}
-
 export function HopePostComposer({
   userId,
   isAuthenticated,
-  isUuidUser,
   isPosting,
   catalog,
   catalogLoading = false,
@@ -161,9 +154,9 @@ export function HopePostComposer({
 
   const uploadFile = useCallback(
     async (queued: QueuedAttachment) => {
-      if (!userId || !isUuid(userId)) {
+      if (!userId) {
         removeQueuedItem(queued.id);
-        toast.error("Sign in with a Supabase account to upload attachments.");
+        onRequireAuth();
         return;
       }
 
@@ -208,7 +201,7 @@ export function HopePostComposer({
         window.setTimeout(() => removeQueuedItem(queued.id), 4_000);
       }
     },
-    [notifyBucketSetupError, removeQueuedItem, updatePreview, userId],
+    [notifyBucketSetupError, onRequireAuth, removeQueuedItem, updatePreview, userId],
   );
 
   const pumpUploads = useCallback(() => {
@@ -234,17 +227,8 @@ export function HopePostComposer({
         return;
       }
 
-      if (!isSupabaseConfigured) {
-        toast.error("Attachments require Supabase storage", {
-          description: "Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable uploads.",
-        });
-        return;
-      }
-
-      if (!isUuidUser) {
-        toast.error("Demo accounts cannot upload files", {
-          description: "Sign in with your Supabase account to attach media.",
-        });
+      if (!userId) {
+        onRequireAuth();
         return;
       }
 
@@ -279,7 +263,7 @@ export function HopePostComposer({
 
       if (fileInputRef.current) fileInputRef.current.value = "";
     },
-    [isAuthenticated, isUuidUser, onRequireAuth, pumpUploads],
+    [isAuthenticated, onRequireAuth, pumpUploads, userId],
   );
 
   const handleRemove = useCallback(

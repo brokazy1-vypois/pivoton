@@ -107,7 +107,7 @@ function RobotSplineCanvas({ onReady, onFail, onLoadApp }: RobotSplineCanvasProp
     <SplineErrorBoundary onError={() => settle(false)}>
       <Spline
         scene={ROBOT_SPLINE_SCENE}
-        renderOnDemand={false}
+        renderOnDemand
         className="pointer-events-auto absolute border-0 bg-transparent [&_canvas]:pointer-events-auto"
         style={ROBOT_EMBED_STYLE}
         onLoad={handleLoad}

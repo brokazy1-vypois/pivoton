@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { CreditCard, Loader2, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pivoton-erp";
+import { optimizeProductImageUrl } from "@/lib/product-image";
 import type { ErpInventoryItem } from "@/types/erp";
 
 interface ProductCatalogGridProps {
@@ -12,7 +13,10 @@ interface ProductCatalogGridProps {
   onCheckout: (item: ErpInventoryItem) => void;
 }
 
-function ProductCard({
+const INITIAL_VISIBLE = 24;
+const LOAD_MORE_STEP = 24;
+
+const ProductCard = memo(function ProductCard({
   item,
   onViewProduct,
   onCheckout,
@@ -23,7 +27,8 @@ function ProductCard({
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const inStock = item.warehouse_stock > 0;
-  const showImage = Boolean(item.image_url) && !imageFailed;
+  const imageUrl = item.image_url ? optimizeProductImageUrl(item.image_url) : null;
+  const showImage = Boolean(imageUrl) && !imageFailed;
 
   return (
     <div
@@ -36,16 +41,19 @@ function ProductCard({
           onViewProduct(item);
         }
       }}
-      className="panel cursor-pointer overflow-hidden transition-shadow hover:ring-1 hover:ring-primary/25"
+      className="panel cursor-pointer overflow-hidden transition-shadow [content-visibility:auto] [contain-intrinsic-size:320px] hover:ring-1 hover:ring-primary/25"
     >
       <div className="relative flex h-40 items-center justify-center overflow-hidden bg-surface-2">
         {showImage ? (
           <img
-            src={item.image_url!}
+            src={imageUrl!}
             alt={item.title}
+            width={320}
+            height={160}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            fetchPriority="low"
+            className="h-full w-full object-cover"
             onError={() => setImageFailed(true)}
           />
         ) : (
@@ -85,14 +93,38 @@ function ProductCard({
       </div>
     </div>
   );
-}
+});
 
-export function ProductCatalogGrid({
+export const ProductCatalogGrid = memo(function ProductCatalogGrid({
   items,
   loading,
   onViewProduct,
   onCheckout,
 }: ProductCatalogGridProps) {
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE);
+  }, [items]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || visibleCount >= items.length) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisibleCount((current) => Math.min(current + LOAD_MORE_STEP, items.length));
+        }
+      },
+      { rootMargin: "240px" },
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [items.length, visibleCount]);
+
   if (loading) {
     return (
       <div className="mt-8 flex min-h-48 items-center justify-center text-sm text-muted-foreground">
@@ -110,13 +142,16 @@ export function ProductCatalogGrid({
     );
   }
 
+  const visibleItems = items.slice(0, visibleCount);
+
   return (
     <div className="mt-8">
       <p className="mb-4 text-sm text-muted-foreground">
         {items.length} SKUs synced from Affiliate ERP
+        {visibleCount < items.length ? ` · showing ${visibleCount}` : ""}
       </p>
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <ProductCard
             key={item.pivoton_sku}
             item={item}
@@ -125,6 +160,7 @@ export function ProductCatalogGrid({
           />
         ))}
       </div>
+      {visibleCount < items.length ? <div ref={sentinelRef} className="h-8" aria-hidden /> : null}
     </div>
   );
-}
+});
