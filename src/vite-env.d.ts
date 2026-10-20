@@ -28,6 +28,8 @@ interface ImportMetaEnv {
   readonly ALPACA_DATA_URL?: string;
   readonly ALPACA_OAUTH_CLIENT_SECRET?: string;
   readonly GOOGLE_OAUTH_CLIENT_SECRET?: string;
+  readonly NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?: string;
+  readonly VITE_MAPBOX_ACCESS_TOKEN?: string;
 }
 
 interface ImportMeta {

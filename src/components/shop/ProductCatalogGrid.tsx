@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { CreditCard, Loader2, Store } from "lucide-react";
+import { WishlistToggleButton } from "@/components/shop/WishlistToggleButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pivoton-erp";
@@ -62,11 +63,14 @@ const ProductCard = memo(function ProductCard({
         <Badge className="absolute top-3 left-3 bg-gold text-gold-foreground hover:bg-gold">
           {item.category}
         </Badge>
-        {!inStock && (
-          <Badge variant="secondary" className="absolute top-3 right-3 bg-bear/20 text-bear">
-            Out of stock
-          </Badge>
-        )}
+        <div className="absolute top-3 right-3 flex items-center gap-1.5">
+          {!inStock ? (
+            <Badge variant="secondary" className="bg-bear/20 text-bear">
+              Out of stock
+            </Badge>
+          ) : null}
+          <WishlistToggleButton sku={item.pivoton_sku} productTitle={item.title} variant="icon" />
+        </div>
       </div>
       <div className="p-6">
         <h2 className="line-clamp-2 text-sm font-medium">{item.title}</h2>

@@ -1,5 +1,5 @@
-import { Check, Loader2, MapPin, Package, Truck } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Loader2, MapPin, Package, Truck } from "lucide-react";
+import { OrderTrackingProgressTrack } from "@/components/shop/OrderTrackingProgressTrack";
 import { formatUsd } from "@/lib/pivoton-erp";
 import { ORDER_STATUS_STEPS, type ErpOrderStatus, type ShopOrder } from "@/types/erp";
 import { cn } from "@/lib/utils";
@@ -62,50 +62,7 @@ export function OrderTrackingView({ order, syncing, compact }: OrderTrackingView
 
       <div className={cn(!compact && "panel p-6 sm:p-8")}>
         <h3 className="font-display text-base font-semibold">Fulfillment progress</h3>
-        <div className={cn("mt-6 space-y-0", compact && "mt-4")}>
-          {ORDER_STATUS_STEPS.map((step, index) => {
-            const complete = index <= activeStep;
-            const current = index === activeStep;
-            return (
-              <div key={step.key} className="flex gap-4">
-                <div className="flex flex-col items-center">
-                  <div
-                    className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-full border",
-                      complete
-                        ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
-                        : "border-border bg-surface-2 text-muted-foreground",
-                    )}
-                  >
-                    {complete ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      <span className="text-xs">{index + 1}</span>
-                    )}
-                  </div>
-                  {index < ORDER_STATUS_STEPS.length - 1 && (
-                    <div
-                      className={cn(
-                        "my-1 min-h-8 w-px flex-1",
-                        index < activeStep ? "bg-emerald-500/60" : "bg-border",
-                      )}
-                    />
-                  )}
-                </div>
-                <div className="pb-6 pt-1">
-                  <p className={cn("text-sm font-medium", current && "text-primary")}>
-                    {step.label}
-                  </p>
-                  {current && (
-                    <Badge variant="outline" className="mt-2 border-emerald-500/30 text-emerald-400">
-                      Current
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <OrderTrackingProgressTrack currentStepIndex={activeStep} compact={compact} />
       </div>
 
       <div className={cn("grid gap-6", compact ? "grid-cols-1" : "lg:grid-cols-2")}>

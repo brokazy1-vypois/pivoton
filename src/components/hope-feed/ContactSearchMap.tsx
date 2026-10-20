@@ -18,7 +18,7 @@ import {
   resolveLightPresetForCoordinate,
   type MapboxLightPreset,
 } from "@/lib/mapbox-local-time";
-import { getMapboxAccessToken, isMapboxConfigured } from "@/lib/mapbox-env";
+import { getMapboxAccessToken } from "@/lib/mapbox-env";
 import { MapAvatarModelManager, profileHasMapAvatar } from "@/lib/mapbox-avatar-models";
 import {
   boundsFromMapboxLngLatBounds,
@@ -79,6 +79,8 @@ export function ContactSearchMap({
   const [mounted, setMounted] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const mapboxToken = getMapboxAccessToken();
+  const mapboxReady = Boolean(mapboxToken);
   const [lightPreset, setLightPreset] = useState<MapboxLightPreset>(() =>
     resolveLightPresetForCoordinate(lightingCenter),
   );
@@ -94,9 +96,9 @@ export function ContactSearchMap({
   }, []);
 
   useEffect(() => {
-    if (!mounted || !containerRef.current || !isMapboxConfigured() || mapRef.current) return;
+    if (!mounted || !containerRef.current || !mapboxToken || mapRef.current) return;
 
-    mapboxgl.accessToken = getMapboxAccessToken();
+    mapboxgl.accessToken = mapboxToken;
 
     let disposed = false;
     let sceneConfigured = false;
@@ -215,8 +217,8 @@ export function ContactSearchMap({
       map.remove();
       mapRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialize once after mount
-  }, [mounted]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- map init once per token + mount
+  }, [mounted, mapboxToken]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -374,10 +376,16 @@ export function ContactSearchMap({
     );
   }
 
-  if (!isMapboxConfigured()) {
+  if (!mapboxReady) {
     return (
-      <div className="flex h-[560px] w-full items-center justify-center rounded-xl border border-border bg-[#070b14] p-8 text-center text-sm text-muted-foreground">
-        Mapbox access token is missing. Set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in your environment.
+      <div className="flex h-[560px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-border bg-[#070b14] p-8 text-center text-sm text-muted-foreground">
+        <p>Mapbox access token is missing.</p>
+        <p className="max-w-md text-xs text-slate-500">
+          Add{" "}
+          <code className="text-slate-400">NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code> or{" "}
+          <code className="text-slate-400">VITE_MAPBOX_ACCESS_TOKEN</code> to{" "}
+          <code className="text-slate-400">.env.local</code>, then restart the dev server.
+        </p>
       </div>
     );
   }

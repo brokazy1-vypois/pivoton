@@ -90,6 +90,22 @@ export function fitScaleForViewport(
   return Math.max(viewportSize / naturalWidth, viewportSize / naturalHeight);
 }
 
+/** Pixel layout of the cropped media inside a square viewport (cover + pan + zoom). */
+export function computeAvatarCropLayout(
+  naturalWidth: number,
+  naturalHeight: number,
+  crop: ProfileAvatarCrop,
+  viewportSize: number,
+) {
+  const fitScale = fitScaleForViewport(naturalWidth, naturalHeight, viewportSize);
+  const totalScale = fitScale * crop.scale;
+  const drawWidth = naturalWidth * totalScale;
+  const drawHeight = naturalHeight * totalScale;
+  const left = viewportSize / 2 + crop.offsetX - drawWidth / 2;
+  const top = viewportSize / 2 + crop.offsetY - drawHeight / 2;
+  return { fitScale, totalScale, drawWidth, drawHeight, left, top };
+}
+
 export async function renderCroppedAvatarBlob(
   source: CanvasImageSource,
   naturalWidth: number,
@@ -104,19 +120,18 @@ export async function renderCroppedAvatarBlob(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare avatar canvas.");
 
-  ctx.beginPath();
-  ctx.arc(outputSize / 2, outputSize / 2, outputSize / 2, 0, Math.PI * 2);
-  ctx.clip();
+  ctx.fillStyle = "#0a0f18";
+  ctx.fillRect(0, 0, outputSize, outputSize);
 
-  const fitScale = fitScaleForViewport(naturalWidth, naturalHeight, viewportSize);
-  const scale = fitScale * crop.scale;
-  const drawW = naturalWidth * scale;
-  const drawH = naturalHeight * scale;
+  const { drawWidth, drawHeight, left, top } = computeAvatarCropLayout(
+    naturalWidth,
+    naturalHeight,
+    crop,
+    viewportSize,
+  );
   const ratio = outputSize / viewportSize;
-  const cx = outputSize / 2 + crop.offsetX * ratio;
-  const cy = outputSize / 2 + crop.offsetY * ratio;
 
-  ctx.drawImage(source, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+  ctx.drawImage(source, left * ratio, top * ratio, drawWidth * ratio, drawHeight * ratio);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(

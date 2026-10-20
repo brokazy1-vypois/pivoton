@@ -151,10 +151,10 @@ function Dashboard() {
         </Link>
       </div>
 
-      <div className="mt-10">
+      <div className={view === "ideation" ? "mt-8" : "mt-10"}>
         {view === "ideation" ? (
-          <div className="rounded-2xl border border-slate-700/60 bg-[#0f172a] p-6 sm:p-8">
-            <IdeationStudio />
+          <div className="overflow-hidden rounded-2xl border border-slate-700/60 bg-[#0f172a] p-4 sm:p-6">
+            <IdeationStudio viewport="dashboard" />
           </div>
         ) : (
           <DashboardOverview />

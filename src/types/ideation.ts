@@ -32,7 +32,7 @@ export interface IdeationMessage {
   skipApiCards?: boolean;
 }
 
-export type IdeationGenerationSource = "gemini" | "local_scaffold";
+export type IdeationGenerationSource = "v0" | "gemini" | "local_scaffold";
 
 export interface IdeationAgentResponse {
   assistantReply: string;
@@ -40,6 +40,32 @@ export interface IdeationAgentResponse {
   recommendedApiIds: string[];
   generationSource?: IdeationGenerationSource;
   generationWarning?: string;
+  /** v0 Platform chat id — pass back on iterative modifications */
+  v0ChatId?: string;
+  /** Same-origin proxy path for v0 live preview iframe */
+  v0PreviewProxyPath?: string;
+  codeBundle?: IdeationCodeBundle;
+}
+
+export interface V0IdeationGenerateRequest {
+  prompt: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+  envVars?: Record<string, string>;
+  activeEnvKeys?: string[];
+  mode?: IdeationChatMode;
+  originalPrompt?: string;
+  isApiConnected?: boolean;
+  connectedApiIds?: string[];
+}
+
+export interface V0IdeationModifyRequest extends V0IdeationGenerateRequest {
+  chatId: string;
+}
+
+export interface V0PlatformStatus {
+  v0Configured: boolean;
+  vercelTokenConfigured: boolean;
+  message: string;
 }
 
 export type IdeationChatMode = "chat" | "wire_keys";
@@ -54,6 +80,7 @@ export interface IdeationChatRequest {
   originalPrompt?: string;
   isApiConnected?: boolean;
   connectedApiIds?: string[];
+  v0ChatId?: string;
 }
 
 export type IdeationPrototypeStatus = "draft" | "published";

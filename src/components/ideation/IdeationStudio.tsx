@@ -7,8 +7,23 @@ import { IdeationPreviewCanvas } from "@/components/ideation/IdeationPreviewCanv
 import { useAuth } from "@/context/AuthContext";
 import { useIdeationSession } from "@/hooks/useIdeationSession";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export function IdeationStudio() {
+export type IdeationStudioViewport = "profile" | "dashboard" | "default";
+
+/** Fixed height for the two-column panel row (agent + preview), not the page title block. */
+const PANELS_ROW_HEIGHT: Record<IdeationStudioViewport, string> = {
+  profile: "h-[clamp(420px,calc(100dvh-28rem),720px)]",
+  dashboard: "h-[clamp(420px,calc(100dvh-18rem),720px)]",
+  default: "h-[clamp(420px,calc(100dvh-21rem),720px)]",
+};
+
+interface IdeationStudioProps {
+  viewport?: IdeationStudioViewport;
+  className?: string;
+}
+
+export function IdeationStudio({ viewport = "default", className }: IdeationStudioProps) {
   const { user, openAuthModal } = useAuth();
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -36,6 +51,9 @@ export function IdeationStudio() {
     activeEnvKeys,
     generationWarning,
     hasGeminiKey,
+    isV0Active,
+    v0PlatformStatus,
+    v0PreviewProxyPath,
     prototypeEnvVars,
     regeneratePreview,
   } = useIdeationSession({
@@ -89,27 +107,38 @@ export function IdeationStudio() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+    <div className={cn("flex flex-col gap-4", className)}>
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Wand2 className="h-5 w-5 text-cyan-400" />
+            <Wand2 className="h-5 w-5 shrink-0 text-cyan-400" />
             <h2 className="text-xl font-semibold text-slate-100">Ideation Studio</h2>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Convert ideas into functional prototypes. The AI agent scaffolds React + Tailwind UI,
-            recommends third-party APIs, and lets you paste keys to activate integrations instantly.
-          </p>
+          {viewport === "dashboard" ? (
+            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+              Scaffold MVPs with AI — chat on the left, live preview on the right.
+            </p>
+          ) : (
+            <p className="mt-2 max-w-2xl text-sm text-slate-400">
+              Convert ideas into functional prototypes. The AI agent scaffolds React + Tailwind UI,
+              recommends third-party APIs, and lets you paste keys to activate integrations instantly.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
-          {hasGeminiKey && (
+          {isV0Active && (
+            <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-[11px] font-medium text-violet-300">
+              v0 active
+            </span>
+          )}
+          {!isV0Active && hasGeminiKey && (
             <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-[11px] font-medium text-violet-300">
               Gemini active
             </span>
           )}
-          {isApiConnected ? (
+          {isV0Active || isApiConnected ? (
             <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-400">
-              API connected · generating deliverables
+              {isV0Active ? "API connected · generating UI" : "API connected · generating deliverables"}
             </span>
           ) : (
             activeEnvKeys.length > 0 && (
@@ -130,8 +159,16 @@ export function IdeationStudio() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div
+        className={cn(
+          "grid min-h-0 max-h-full shrink-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-6 overflow-hidden",
+          "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-1",
+          PANELS_ROW_HEIGHT[viewport],
+        )}
+      >
+        <div className="flex h-full min-h-0 max-h-full min-w-0 flex-col overflow-hidden">
         <IdeationChatPanel
+          className="h-full max-h-full"
           messages={messages}
           envVars={envVars}
           connectedApiIds={connectedApiIds}
@@ -141,12 +178,17 @@ export function IdeationStudio() {
           onSend={sendMessage}
           onEnvVarChange={setEnvVar}
           onApplyAndGenerate={(apiId) => void applyKeysAndGenerate(apiId)}
+          isV0Active={isV0Active}
           onRegeneratePreview={() => void regeneratePreview()}
         />
+        </div>
+        <div className="flex h-full min-h-0 max-h-full min-w-0 flex-col overflow-hidden">
         <IdeationPreviewCanvas
           html={prototypeHtml}
           codeBundle={codeBundle}
           envVars={prototypeEnvVars}
+          v0PreviewProxyPath={v0PreviewProxyPath}
+          isV0Active={isV0Active}
           generationWarning={generationWarning}
           hasGeminiKey={hasGeminiKey}
           canSave={canSave}
@@ -159,6 +201,7 @@ export function IdeationStudio() {
           onDeploy={() => void handleShareClick()}
           onApplyKeys={() => void applyKeysAndGenerate()}
         />
+        </div>
       </div>
 
       <ShareToFeedModal

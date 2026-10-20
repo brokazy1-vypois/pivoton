@@ -8,6 +8,7 @@ interface GeminiKeyPanelProps {
   onEnvVarChange: (key: string, value: string) => void;
   onRegenerate?: () => void;
   compact?: boolean;
+  isV0Active?: boolean;
 }
 
 export function GeminiKeyPanel({
@@ -15,9 +16,39 @@ export function GeminiKeyPanel({
   onEnvVarChange,
   onRegenerate,
   compact = false,
+  isV0Active = false,
 }: GeminiKeyPanelProps) {
   const isConfigured = hasGeminiKeyConfigured(envVars);
   const storedKey = envVars.GEMINI_API_KEY ?? "";
+
+  if (isV0Active) {
+    return (
+      <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-4">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-violet-400" />
+          <span className="text-sm font-medium text-slate-100">Vercel v0</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-medium text-violet-300">
+            <Check className="h-3 w-3" />
+            Active
+          </span>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          Code generation runs on the server via <code className="text-slate-400">V0_API_KEY</code>.
+          Iterative prompts update the same v0 chat context automatically.
+        </p>
+        {onRegenerate && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3 h-7 border-slate-600 text-xs text-slate-300"
+            onClick={onRegenerate}
+          >
+            Regenerate preview with v0
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   if (isConfigured && compact) {
     return (

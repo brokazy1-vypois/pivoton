@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { GoogleGenAI } from "@google/genai";
 import { IDEATION_API_CATALOG, recommendApisFromText } from "@/data/ideation-api-catalog";
-import { getGeminiApiKey } from "@/lib/server-env";
+import { getGeminiApiKey, isV0PlatformConfigured } from "@/lib/server-env";
 import { ensurePrototypeHtml, isValidRunnableHtml } from "@/lib/prototype-sandbox";
+import { runV0Ideation } from "@/lib/v0-ideation.server";
 import type { IdeationAgentResponse, IdeationChatRequest } from "@/types/ideation";
 
 function extractData(ctx: unknown): Record<string, unknown> {
@@ -182,6 +183,7 @@ export const ideationChatServer = createServerFn({ method: "POST" }).handler(
     const isApiConnected = Boolean(data.isApiConnected);
     const connectedApiIds = (data.connectedApiIds as string[]) ?? [];
     const geminiApiKey = String(data.geminiApiKey ?? "").trim() || undefined;
+    const v0ChatId = String(data.v0ChatId ?? "").trim() || undefined;
 
     if (!prompt) {
       throw new Error("Prompt is required.");
@@ -197,7 +199,46 @@ export const ideationChatServer = createServerFn({ method: "POST" }).handler(
       originalPrompt,
       isApiConnected,
       connectedApiIds,
+      v0ChatId,
     };
+
+    if (isV0PlatformConfigured()) {
+      try {
+        const v0Payload = {
+          prompt,
+          history,
+          activeEnvKeys,
+          envVars,
+          mode,
+          originalPrompt,
+          isApiConnected,
+          connectedApiIds,
+        };
+        const v0Result = await runV0Ideation(v0Payload, v0ChatId);
+        return stripApiRecommendations(
+          {
+            ...v0Result,
+            recommendedApiIds: v0Result.recommendedApiIds ?? [],
+          },
+          request,
+        );
+      } catch (err) {
+        console.error("[ideation-agent] v0 request failed:", err);
+        const message =
+          err instanceof Error ? err.message : "v0 generation failed — falling back to Gemini.";
+        const fallback = buildFallbackResponse(request);
+        fallback.generationWarning = message;
+        fallback.htmlPreview = finalizeHtmlPreview(
+          fallback.htmlPreview,
+          request,
+          fallback.recommendedApiIds,
+        );
+        if (!resolveRequestGeminiKey(request)) {
+          return fallback;
+        }
+      }
+    }
+
     const apiKey = resolveRequestGeminiKey(request);
 
     if (!apiKey) {

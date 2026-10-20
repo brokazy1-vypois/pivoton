@@ -401,6 +401,7 @@ function Feed() {
                           initialGoalTracked={goalsByPostId.get(post.id) ?? false}
                           skipGoalLookup={Boolean(user?.id && goalsReady)}
                           onGoalConverted={handleGoalConverted}
+                          nestedSponsorAds
                         />
                       )}
                     />

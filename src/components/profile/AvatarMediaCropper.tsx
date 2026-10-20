@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import {
+  computeAvatarCropLayout,
   defaultAvatarCrop,
-  fitScaleForViewport,
   type ProfileAvatarCrop,
   type ProfileAvatarMediaType,
 } from "@/lib/profile-avatar-media";
@@ -44,8 +44,6 @@ export function AvatarMediaCropper({
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(
     null,
   );
-  const imageRef = useRef<HTMLImageElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (!open || !file) {
@@ -82,14 +80,19 @@ export function AvatarMediaCropper({
     return () => URL.revokeObjectURL(objectUrl);
   }, [open, file, mediaType]);
 
-  const fitScale =
-    naturalSize.width && naturalSize.height
-      ? fitScaleForViewport(naturalSize.width, naturalSize.height, VIEWPORT_SIZE)
-      : 1;
+  const hasMetrics = naturalSize.width > 0 && naturalSize.height > 0;
+  const layout = hasMetrics
+    ? computeAvatarCropLayout(naturalSize.width, naturalSize.height, crop, VIEWPORT_SIZE)
+    : null;
 
-  const displayScale = fitScale * crop.scale;
-  const drawWidth = naturalSize.width * displayScale;
-  const drawHeight = naturalSize.height * displayScale;
+  const mediaStyle = layout
+    ? {
+        width: layout.drawWidth,
+        height: layout.drawHeight,
+        left: layout.left,
+        top: layout.top,
+      }
+    : undefined;
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -126,12 +129,6 @@ export function AvatarMediaCropper({
     }));
   }, []);
 
-  const mediaStyle = {
-    width: drawWidth || "100%",
-    height: drawHeight || "100%",
-    transform: `translate(calc(-50% + ${crop.offsetX}px), calc(-50% + ${crop.offsetY}px))`,
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -145,7 +142,7 @@ export function AvatarMediaCropper({
         <div className="flex flex-col items-center gap-4 py-2">
           <div
             className={cn(
-              "relative touch-none overflow-hidden rounded-full border-2 border-primary/40 bg-[#0a0f18]",
+              "relative aspect-square touch-none overflow-hidden rounded-full border-2 border-primary/40 bg-[#0a0f18]",
               "cursor-grab active:cursor-grabbing",
             )}
             style={{ width: VIEWPORT_SIZE, height: VIEWPORT_SIZE }}
@@ -161,31 +158,29 @@ export function AvatarMediaCropper({
               </div>
             )}
 
-            {previewUrl && mediaType === "video" ? (
+            {previewUrl && hasMetrics && mediaType === "video" ? (
               <video
-                ref={videoRef}
                 src={previewUrl}
-                className="absolute left-1/2 top-1/2 max-w-none select-none"
+                className="absolute max-w-none select-none"
                 style={mediaStyle}
                 autoPlay
                 loop
                 muted
                 playsInline
               />
-            ) : previewUrl ? (
+            ) : previewUrl && hasMetrics ? (
               <img
-                ref={imageRef}
                 src={previewUrl}
                 alt="Avatar preview"
                 draggable={false}
-                className="absolute left-1/2 top-1/2 max-w-none select-none"
+                className="absolute max-w-none select-none"
                 style={mediaStyle}
               />
             ) : null}
 
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_9999px_rgba(0,0,0,0.35)]"
+              className="pointer-events-none absolute inset-0 rounded-full"
               style={{
                 boxShadow: "inset 0 0 0 9999px rgba(0,0,0,0.35)",
                 mask: "radial-gradient(circle 140px at center, transparent 139px, black 140px)",

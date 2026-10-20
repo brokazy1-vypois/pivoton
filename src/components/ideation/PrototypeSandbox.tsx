@@ -8,6 +8,8 @@ interface PrototypeSandboxProps {
   html?: string;
   codeBundle?: IdeationCodeBundle | null;
   envVars?: Record<string, string>;
+  /** Same-origin v0 preview proxy (preferred when v0 generates Next/React apps) */
+  previewSrc?: string | null;
   title?: string;
   className?: string;
   emptyMessage?: string;
@@ -17,6 +19,7 @@ export function PrototypeSandbox({
   html = "",
   codeBundle = null,
   envVars = {},
+  previewSrc = null,
   title = "Prototype preview",
   className,
   emptyMessage = "No runnable preview yet.",
@@ -24,13 +27,13 @@ export function PrototypeSandbox({
   const [frameKey, setFrameKey] = useState(0);
 
   const srcDoc = useMemo(
-    () => buildRunnableSrcDoc(html, envVars, codeBundle),
-    [codeBundle, envVars, html],
+    () => (previewSrc ? "" : buildRunnableSrcDoc(html, envVars, codeBundle)),
+    [codeBundle, envVars, html, previewSrc],
   );
 
   const refresh = () => setFrameKey((k) => k + 1);
 
-  if (!srcDoc) {
+  if (!previewSrc && !srcDoc) {
     return (
       <div
         className={cn(
@@ -49,11 +52,11 @@ export function PrototypeSandbox({
   return (
     <div className={cn("relative h-full w-full", className)}>
       <iframe
-        key={`${frameKey}-${srcDoc.length}`}
+        key={previewSrc ? `${frameKey}-${previewSrc}` : `${frameKey}-${srcDoc.length}`}
         id="prototype-sandbox-frame"
         title={title}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-        srcDoc={srcDoc}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+        {...(previewSrc ? { src: previewSrc } : { srcDoc })}
         className="absolute inset-0 h-full w-full border-0 bg-slate-950"
         onLoad={() => {
           /* force visibility after load */

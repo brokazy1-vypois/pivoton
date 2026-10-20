@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import type { AppUser } from "@/types/hope-post";
 import { DEFAULT_MAP_CENTER, type GeoCoordinate } from "@/lib/hope-geo";
+import { getMapboxAccessToken } from "@/lib/mapbox-env";
 import {
   fetchRegisteredUserLocation,
   upsertCurrentUserMapProfile,
 } from "@/services/user-map-profiles";
 
 async function reverseGeocodeLabel(latitude: number, longitude: number): Promise<string | null> {
-  const token =
-    import.meta.env.VITE_MAPBOX_ACCESS_TOKEN?.trim() ||
-    import.meta.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim();
+  const token = getMapboxAccessToken();
   if (!token) return null;
 
   try {

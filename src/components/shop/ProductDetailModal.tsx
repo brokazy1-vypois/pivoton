@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { WishlistToggleButton } from "@/components/shop/WishlistToggleButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pivoton-erp";
@@ -95,22 +96,25 @@ export function ProductDetailModal({
           </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
+        <DialogFooter className="flex-col gap-3 sm:flex-row sm:justify-between">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             <X className="mr-1.5 h-4 w-4" /> Close
           </Button>
-          <Button
-            type="button"
-            className="bg-[#00E599] text-[#0B132B] hover:bg-[#00E599]/90"
-            disabled={!inStock}
-            onClick={() => {
-              onCheckout(product);
-              onOpenChange(false);
-            }}
-          >
-            <CreditCard className="mr-1.5 h-4 w-4" />
-            Pay with Pivoton
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <WishlistToggleButton sku={product.pivoton_sku} productTitle={product.title} />
+            <Button
+              type="button"
+              className="bg-[#00E599] text-[#0B132B] hover:bg-[#00E599]/90"
+              disabled={!inStock}
+              onClick={() => {
+                onCheckout(product);
+                onOpenChange(false);
+              }}
+            >
+              <CreditCard className="mr-1.5 h-4 w-4" />
+              Pay with Pivoton
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

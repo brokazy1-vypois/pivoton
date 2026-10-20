@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  computeAvatarCropLayout,
   defaultAvatarCrop,
-  fitScaleForViewport,
   isDefaultAvatarCrop,
   type ProfileAvatarCrop,
   type ProfileAvatarMediaType,
@@ -37,7 +37,10 @@ export function ProfileAvatarDisplay({
   const displayUrl =
     isVideo || isGif ? avatarImageUrl : videoFailed && posterUrl ? posterUrl : avatarImageUrl;
   const hasMedia = Boolean(displayUrl);
-  const useCropLayout = !isDefaultAvatarCrop(crop);
+
+  const hasMetrics = naturalSize.width > 0 && naturalSize.height > 0;
+  const needsLiveCrop =
+    (isVideo || isGif) && !isDefaultAvatarCrop(crop) && hasMetrics && containerSize > 0;
 
   useEffect(() => {
     setVideoFailed(false);
@@ -56,41 +59,32 @@ export function ProfileAvatarDisplay({
     return () => observer.disconnect();
   }, []);
 
-  const fitScale =
-    naturalSize.width && naturalSize.height
-      ? fitScaleForViewport(naturalSize.width, naturalSize.height, containerSize)
-      : 1;
-  const displayScale = fitScale * crop.scale;
-  const drawWidth = naturalSize.width * displayScale;
-  const drawHeight = naturalSize.height * displayScale;
   const ratio = containerSize / CROP_VIEWPORT;
+  const layout = needsLiveCrop
+    ? computeAvatarCropLayout(naturalSize.width, naturalSize.height, crop, CROP_VIEWPORT)
+    : null;
 
-  const cropMediaStyle =
-    naturalSize.width && naturalSize.height
-      ? {
-          width: drawWidth,
-          height: drawHeight,
-          transform: `translate(calc(-50% + ${crop.offsetX * ratio}px), calc(-50% + ${crop.offsetY * ratio}px))`,
-        }
-      : undefined;
+  const cropMediaStyle = layout
+    ? {
+        width: layout.drawWidth * ratio,
+        height: layout.drawHeight * ratio,
+        left: layout.left * ratio,
+        top: layout.top * ratio,
+      }
+    : undefined;
 
-  const centeredMediaClass = useCropLayout
-    ? "absolute left-1/2 top-1/2 max-w-none select-none"
-    : "absolute inset-0 h-full w-full select-none object-cover object-center";
+  const coverMediaClass =
+    "absolute inset-0 h-full w-full select-none object-cover object-center";
 
-  const onMediaMetrics = (width: number, height: number) => {
-    if (useCropLayout) {
-      setNaturalSize({ width, height });
-    }
-  };
+  const cropMediaClass = "absolute max-w-none select-none";
 
   return (
     <span
       ref={containerRef}
       className={cn(
-        "relative block shrink-0 overflow-hidden rounded-full",
+        "relative aspect-square block size-full shrink-0 overflow-hidden rounded-full",
         hasMedia
-          ? "bg-transparent ring-1 ring-border/40"
+          ? "bg-[#0a0f18] ring-1 ring-border/40"
           : "grid place-items-center bg-primary font-bold text-primary-foreground",
         className,
       )}
@@ -100,14 +94,17 @@ export function ProfileAvatarDisplay({
           <video
             key={displayUrl ?? "avatar-video"}
             src={displayUrl!}
-            className={centeredMediaClass}
-            style={useCropLayout ? cropMediaStyle : undefined}
+            className={needsLiveCrop ? cropMediaClass : coverMediaClass}
+            style={needsLiveCrop ? cropMediaStyle : undefined}
             autoPlay
             loop
             muted
             playsInline
             onLoadedMetadata={(event) => {
-              onMediaMetrics(event.currentTarget.videoWidth, event.currentTarget.videoHeight);
+              setNaturalSize({
+                width: event.currentTarget.videoWidth,
+                height: event.currentTarget.videoHeight,
+              });
             }}
             onError={() => setVideoFailed(true)}
           />
@@ -117,10 +114,15 @@ export function ProfileAvatarDisplay({
             src={displayUrl!}
             alt=""
             draggable={false}
-            className={centeredMediaClass}
-            style={useCropLayout ? cropMediaStyle : undefined}
+            className={needsLiveCrop ? cropMediaClass : coverMediaClass}
+            style={needsLiveCrop ? cropMediaStyle : undefined}
             onLoad={(event) => {
-              onMediaMetrics(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+              if (isGif && !isDefaultAvatarCrop(crop)) {
+                setNaturalSize({
+                  width: event.currentTarget.naturalWidth,
+                  height: event.currentTarget.naturalHeight,
+                });
+              }
             }}
           />
         )

@@ -48,6 +48,14 @@ function fromVite(name: string): string {
       return import.meta.env.NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
     case "GOOGLE_OAUTH_REDIRECT_URI":
       return import.meta.env.GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
+    case "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN":
+      return import.meta.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? "";
+    case "VITE_MAPBOX_ACCESS_TOKEN":
+      return import.meta.env.VITE_MAPBOX_ACCESS_TOKEN?.trim() ?? "";
+    case "V0_API_KEY":
+      return import.meta.env.V0_API_KEY?.trim() ?? "";
+    case "VERCEL_API_TOKEN":
+      return import.meta.env.VERCEL_API_TOKEN?.trim() ?? "";
     default:
       return "";
   }
@@ -134,4 +142,16 @@ export function getGoogleOAuthRedirectUri(): string {
 
 export function isGoogleCalendarOAuthConfigured(): boolean {
   return Boolean(getGoogleOAuthClientId() && getGoogleOAuthClientSecret());
+}
+
+export function getV0ApiKey(): string {
+  return getServerEnv("V0_API_KEY");
+}
+
+export function getVercelApiToken(): string {
+  return getServerEnv("VERCEL_API_TOKEN");
+}
+
+export function isV0PlatformConfigured(): boolean {
+  return Boolean(getV0ApiKey());
 }
