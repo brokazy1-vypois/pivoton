@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useResolvedMediaUrl } from "@/hooks/useResolvedMediaUrl";
 import { FileText, Film } from "lucide-react";
 import { HopeImageCarousel } from "@/components/hope-feed/HopeImageCarousel";
 import { resolvePostProductSkus } from "@/lib/hope-post-marketplace";

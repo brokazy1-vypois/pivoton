@@ -210,7 +210,7 @@ export function HopeTimelineChart({
                           />
                           {attachedProducts.length > 0 && (
                             <div className="mt-3">
-                              <HopeAttachedProductsWidget products={attachedProducts} />
+                              <HopeAttachedProductsWidget products={attachedProducts} hopePostId={post.id} />
                             </div>
                           )}
                         </section>

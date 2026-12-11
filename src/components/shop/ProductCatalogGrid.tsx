@@ -42,7 +42,7 @@ const ProductCard = memo(function ProductCard({
           onViewProduct(item);
         }
       }}
-      className="panel cursor-pointer overflow-hidden transition-shadow [content-visibility:auto] [contain-intrinsic-size:320px] hover:ring-1 hover:ring-primary/25"
+      className="panel flex h-full cursor-pointer flex-col overflow-hidden transition-shadow [content-visibility:auto] [contain-intrinsic-size:320px] hover:ring-1 hover:ring-primary/25"
     >
       <div className="relative flex h-40 items-center justify-center overflow-hidden bg-surface-2">
         {showImage ? (
@@ -72,8 +72,8 @@ const ProductCard = memo(function ProductCard({
           <WishlistToggleButton sku={item.pivoton_sku} productTitle={item.title} variant="icon" />
         </div>
       </div>
-      <div className="p-6">
-        <h2 className="line-clamp-2 text-sm font-medium">{item.title}</h2>
+      <div className="flex flex-1 flex-col p-6">
+        <h2 className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug">{item.title}</h2>
         <p className="mt-1 text-[11px] text-muted-foreground">
           {inStock ? `${item.warehouse_stock} in warehouse` : "Unavailable in warehouse"}
         </p>
@@ -81,19 +81,21 @@ const ProductCard = memo(function ProductCard({
           <span className="font-display text-lg font-semibold">{formatUsd(item.unit_price)}</span>
           <span className="text-xs text-primary">{item.cashback_percent}% back</span>
         </div>
-        <Button
-          className="mt-5 w-full"
-          variant={inStock ? "secondary" : "outline"}
-          size="sm"
-          disabled={!inStock}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCheckout(item);
-          }}
-        >
-          <CreditCard className="mr-1.5 h-3.5 w-3.5" />
-          {inStock ? "Pay with Pivoton" : "Out of stock"}
-        </Button>
+        <div className="mt-auto w-full pt-5">
+          <Button
+            className="w-full"
+            variant={inStock ? "secondary" : "outline"}
+            size="sm"
+            disabled={!inStock}
+            onClick={(event) => {
+              event.stopPropagation();
+              onCheckout(item);
+            }}
+          >
+            <CreditCard className="mr-1.5 h-3.5 w-3.5" />
+            {inStock ? "Pay with Pivoton" : "Out of stock"}
+          </Button>
+        </div>
       </div>
     </div>
   );

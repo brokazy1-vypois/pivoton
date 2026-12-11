@@ -16,6 +16,38 @@ function extractBudgetFromText(content: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function isValidProductPrice(price: number): boolean {
+  return Number.isFinite(price) && price > 0;
+}
+
+/** Cheapest attached SKU (first in list when prices tie). */
+function findCheapestAttachedProduct(
+  attachedProducts: ErpInventoryItem[],
+): ErpInventoryItem | null {
+  let cheapest: ErpInventoryItem | null = null;
+  for (const product of attachedProducts) {
+    if (!isValidProductPrice(product.unit_price)) continue;
+    if (!cheapest || product.unit_price < cheapest.unit_price) {
+      cheapest = product;
+    }
+  }
+  return cheapest;
+}
+
+function estimateTargetBudgetFromAttachments(
+  attachedProducts: ErpInventoryItem[],
+  hopeText: string,
+): number | null {
+  const prices = attachedProducts
+    .map((product) => product.unit_price)
+    .filter(isValidProductPrice);
+  if (prices.length === 0) {
+    return extractBudgetFromText(hopeText);
+  }
+  const minPrice = Math.min(...prices);
+  return Math.round(minPrice * 100) / 100;
+}
+
 function inferAgentPercent(content: string, hasProducts: boolean, hasBudget: boolean): number {
   const lower = content.toLowerCase();
   let score = 42;
@@ -36,11 +68,11 @@ export function evaluateHopeIdea(input: {
   attachedProducts: ErpInventoryItem[];
 }): HopeIdeaEvaluation {
   const { hopeText, hopePostId, attachedProducts } = input;
-  const primary = attachedProducts[0] ?? null;
-  const textBudget = extractBudgetFromText(hopeText);
-  const productTotal = attachedProducts.reduce((sum, p) => sum + p.unit_price, 0);
-  const estimatedTargetBudget =
-    textBudget ?? (productTotal > 0 ? Math.round(productTotal * 100) / 100 : null);
+  const primary = findCheapestAttachedProduct(attachedProducts) ?? attachedProducts[0] ?? null;
+  const estimatedTargetBudget = estimateTargetBudgetFromAttachments(
+    attachedProducts,
+    hopeText,
+  );
 
   const agentAutomationPercent = inferAgentPercent(
     hopeText,

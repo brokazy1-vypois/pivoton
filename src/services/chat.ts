@@ -1,8 +1,25 @@
+import {
+  classifyAttachmentKind,
+  serializeChatMessageContent,
+  slimChatMessageContentForStorage,
+  type ChatMessagePayload,
+} from "@/lib/chat-message-payload";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import type { ChatConversation, ChatMessage, ChatPeer } from "@/types/chat";
+import { saveChatAttachmentBlob } from "@/lib/chat-attachment-blob-store";
+import { CHAT_VIDEO_OFFLINE_TARGET_BYTES, prepareChatMediaFileForUpload } from "@/lib/chat-media-compress";
+import { uploadChatFileToStorage } from "@/services/chat-attachments-upload";
+import { fileToDataUrl } from "@/services/hope-post-attachments";
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatMessageAttachment,
+  ChatPeer,
+} from "@/types/chat";
 
 const LOCAL_CONVERSATIONS_KEY = "pivoton-chat-conversations";
 const LOCAL_MESSAGES_KEY = "pivoton-chat-messages";
+const MAX_CACHED_CHAT_MESSAGES = 100;
+const MIN_CACHED_CHAT_MESSAGES = 25;
 
 function directKey(userA: string, userB: string): string {
   return [userA, userB].sort().join("::");
@@ -18,9 +35,22 @@ function readLocalConversations(): ChatConversation[] {
   }
 }
 
+function isStorageQuotaError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const name = (error as { name?: string }).name ?? "";
+  const message = String((error as { message?: string }).message ?? error);
+  return name === "QuotaExceededError" || message.toLowerCase().includes("quota");
+}
+
 function writeLocalConversations(conversations: ChatConversation[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(LOCAL_CONVERSATIONS_KEY, JSON.stringify(conversations));
+  try {
+    localStorage.setItem(LOCAL_CONVERSATIONS_KEY, JSON.stringify(conversations));
+  } catch (error) {
+    if (!isStorageQuotaError(error)) {
+      console.warn("Failed to cache chat conversations.", error);
+    }
+  }
 }
 
 function readLocalMessages(): ChatMessage[] {
@@ -33,18 +63,186 @@ function readLocalMessages(): ChatMessage[] {
   }
 }
 
+function slimMessageForLocalCache(message: ChatMessage): ChatMessage {
+  return {
+    ...message,
+    content: slimChatMessageContentForStorage(message.content),
+  };
+}
+
 function writeLocalMessages(messages: ChatMessage[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(LOCAL_MESSAGES_KEY, JSON.stringify(messages));
+
+  const sorted = [...messages].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+  );
+
+  let keepCount = MAX_CACHED_CHAT_MESSAGES;
+  let batch = sorted.slice(-keepCount).map(slimMessageForLocalCache);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      localStorage.setItem(LOCAL_MESSAGES_KEY, JSON.stringify(batch));
+      return;
+    } catch (error) {
+      if (!isStorageQuotaError(error)) {
+        console.warn("Failed to cache chat messages.", error);
+        return;
+      }
+
+      keepCount = Math.max(MIN_CACHED_CHAT_MESSAGES, Math.floor(keepCount * 0.5));
+      batch = sorted.slice(-keepCount).map(slimMessageForLocalCache);
+
+      if (keepCount <= MIN_CACHED_CHAT_MESSAGES && attempt >= 3) {
+        try {
+          localStorage.removeItem(LOCAL_MESSAGES_KEY);
+          localStorage.setItem(LOCAL_MESSAGES_KEY, JSON.stringify(batch.slice(-MIN_CACHED_CHAT_MESSAGES)));
+        } catch {
+          console.warn(
+            "LocalStorage quota exceeded for pivoton-chat-messages. Skipping local cache.",
+          );
+        }
+        return;
+      }
+    }
+  }
 }
 
 function mapConversationRow(row: Record<string, unknown>): ChatConversation {
   return {
     id: String(row.id),
     direct_key: row.direct_key ? String(row.direct_key) : null,
+    kind: row.kind === "group" ? "group" : "direct",
+    title: row.title ? String(row.title) : null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at ?? row.created_at),
   };
+}
+
+export function getConversationDisplayTitle(
+  conversation: ChatConversation,
+  currentUserId: string,
+): string {
+  if (conversation.kind === "group") {
+    return conversation.title?.trim() || "Group chat";
+  }
+  const peer = conversation.participants?.find((p) => p.user_id !== currentUserId);
+  return peer?.display_name ?? "Direct message";
+}
+
+export function getConversationLastMessage(conversationId: string): ChatMessage | null {
+  const messages = readLocalMessages()
+    .filter((m) => m.conversation_id === conversationId)
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  return messages.at(-1) ?? null;
+}
+
+export async function fetchUserConversations(userId: string): Promise<ChatConversation[]> {
+  const local = readLocalConversations()
+    .filter((conversation) =>
+      conversation.participants?.some((participant) => participant.user_id === userId),
+    )
+    .sort(
+      (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+    );
+
+  return local.map((conversation) => ({
+    ...conversation,
+    kind: conversation.kind ?? (conversation.direct_key ? "direct" : "group"),
+  }));
+}
+
+export async function createGroupConversation(
+  currentUser: ChatPeer,
+  members: ChatPeer[],
+  title: string,
+): Promise<ChatConversation> {
+  const uniqueMembers = members.filter(
+    (member, index, all) =>
+      member.userId !== currentUser.userId &&
+      all.findIndex((item) => item.userId === member.userId) === index,
+  );
+
+  if (uniqueMembers.length === 0) {
+    throw new Error("Add at least one member to create a group chat.");
+  }
+
+  const now = new Date().toISOString();
+  const participants = [
+    {
+      user_id: currentUser.userId,
+      display_name: currentUser.fullName,
+      display_avatar: currentUser.avatar,
+      last_read_at: now,
+    },
+    ...uniqueMembers.map((member) => ({
+      user_id: member.userId,
+      display_name: member.fullName,
+      display_avatar: member.avatar,
+      last_read_at: null as string | null,
+    })),
+  ];
+
+  const conversation: ChatConversation = {
+    id: createLocalId(),
+    direct_key: null,
+    kind: "group",
+    title: title.trim() || "Group chat",
+    created_at: now,
+    updated_at: now,
+    participants,
+  };
+
+  writeLocalConversations([conversation, ...readLocalConversations()]);
+  return conversation;
+}
+
+const MAX_CHAT_INLINE_DATA_URL_BYTES = 256 * 1024;
+
+export async function uploadChatAttachment(
+  userId: string,
+  file: File,
+  options?: { skipPrepare?: boolean },
+): Promise<ChatMessageAttachment> {
+  const uploadFile = options?.skipPrepare
+    ? file
+    : (await prepareChatMediaFileForUpload(file)).file;
+
+  try {
+    return await uploadChatFileToStorage(uploadFile, userId);
+  } catch (storageError) {
+    if (!isSupabaseConfigured) {
+      if (uploadFile.size <= MAX_CHAT_INLINE_DATA_URL_BYTES) {
+        const url = await fileToDataUrl(uploadFile);
+        return {
+          url,
+          name: uploadFile.name,
+          size: uploadFile.size,
+          mimeType: uploadFile.type || "application/octet-stream",
+          kind: classifyAttachmentKind(uploadFile.type, uploadFile.name),
+        };
+      }
+
+      if (uploadFile.size <= CHAT_VIDEO_OFFLINE_TARGET_BYTES) {
+        const url = await saveChatAttachmentBlob(uploadFile);
+        return {
+          url,
+          name: uploadFile.name,
+          size: uploadFile.size,
+          mimeType: uploadFile.type || "application/octet-stream",
+          kind: classifyAttachmentKind(uploadFile.type, uploadFile.name),
+        };
+      }
+
+      throw new Error(
+        "This file is still too large after optimization. Try a shorter video or enable Supabase storage.",
+      );
+    }
+
+    throw storageError instanceof Error
+      ? storageError
+      : new Error("Could not upload attachment to Supabase Storage.");
+  }
 }
 
 function mapMessageRow(row: Record<string, unknown>): ChatMessage {
@@ -77,6 +275,8 @@ function createLocalConversation(
   const conversation: ChatConversation = {
     id: createLocalId(),
     direct_key: key,
+    kind: "direct",
+    title: null,
     created_at: now,
     updated_at: now,
     participants: [
@@ -215,9 +415,14 @@ export async function sendChatMessage(input: {
   conversationId: string;
   sender: ChatPeer;
   content: string;
+  payload?: ChatMessagePayload;
 }): Promise<ChatMessage> {
-  const trimmed = input.content.trim();
-  if (!trimmed) throw new Error("Message cannot be empty.");
+  const payload: ChatMessagePayload = input.payload ?? {
+    text: input.content,
+    attachments: [],
+  };
+  const serialized = serializeChatMessageContent(payload);
+  if (!serialized.trim()) throw new Error("Message cannot be empty.");
 
   const supabase = getSupabase();
   const now = new Date().toISOString();
@@ -229,7 +434,7 @@ export async function sendChatMessage(input: {
         conversation_id: input.conversationId,
         sender_id: input.sender.userId,
         sender_name: input.sender.fullName,
-        content: trimmed,
+        content: serialized,
       })
       .select("id, conversation_id, sender_id, sender_name, content, created_at")
       .single();
@@ -249,11 +454,15 @@ export async function sendChatMessage(input: {
     conversation_id: input.conversationId,
     sender_id: input.sender.userId,
     sender_name: input.sender.fullName,
-    content: trimmed,
+    content: serialized,
     created_at: now,
   };
 
-  writeLocalMessages([...readLocalMessages(), message]);
+  try {
+    writeLocalMessages([...readLocalMessages(), message]);
+  } catch {
+    // writeLocalMessages is non-throwing; guard legacy callers.
+  }
 
   const conversations = readLocalConversations().map((c) =>
     c.id === input.conversationId ? { ...c, updated_at: now } : c,
@@ -285,6 +494,13 @@ export async function markConversationRead(conversationId: string, userId: strin
     };
   });
   writeLocalConversations(conversations);
+}
+
+/** Conversations the user participates in (for global assistant alerts). */
+export function readLocalConversationsForAlerts(userId: string): ChatConversation[] {
+  return readLocalConversations().filter((conversation) =>
+    conversation.participants?.some((participant) => participant.user_id === userId),
+  );
 }
 
 export function countUnreadMessages(conversationId: string, userId: string): number {

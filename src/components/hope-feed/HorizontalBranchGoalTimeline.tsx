@@ -52,6 +52,11 @@ export function HorizontalBranchGoalTimeline({
     onGoalsChange?.(sortedGoals.map((goal) => (goal.id === updated.id ? updated : goal)));
   };
 
+  const refreshSelectedGoal = (updated: GoalWithDetails) => {
+    handleGoalUpdate(updated);
+    setSelectedGoal((current) => (current?.id === updated.id ? updated : current));
+  };
+
   if (sortedGoals.length === 0) {
     return (
       <div className="panel p-8 text-center">
@@ -218,6 +223,8 @@ export function HorizontalBranchGoalTimeline({
         goal={selectedGoal}
         catalog={catalog}
         open={Boolean(selectedGoal)}
+        isOwnProfile={isOwnProfile}
+        onGoalUpdate={refreshSelectedGoal}
         onOpenChange={(open) => {
           if (!open) setSelectedGoal(null);
         }}

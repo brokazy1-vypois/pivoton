@@ -41,6 +41,8 @@ type ShopSearch = {
   action?: string;
   target_budget?: string;
   hope_post_id?: string;
+  returnTo?: "feed";
+  scrollY?: string;
 };
 
 export const Route = createFileRoute("/shop")({
@@ -64,8 +66,10 @@ export const Route = createFileRoute("/shop")({
       typeof search.target_budget === "string" ? search.target_budget : undefined;
     const hope_post_id =
       typeof search.hope_post_id === "string" ? search.hope_post_id : undefined;
+    const returnTo = search.returnTo === "feed" ? ("feed" as const) : undefined;
+    const scrollY = typeof search.scrollY === "string" ? search.scrollY : undefined;
 
-    const extras = { sku, action, target_budget, hope_post_id };
+    const extras = { sku, action, target_budget, hope_post_id, returnTo, scrollY };
 
     if (tab === "order-history" || tab === "history") {
       return { tab: "order-history", ...extras };
@@ -99,7 +103,7 @@ function Shop() {
   const queryClient = useQueryClient();
   const { user, openAuthModal } = useAuth();
   const { balance, refreshBalance } = useUserBalance();
-  const { tab, sku, action, target_budget, hope_post_id } = Route.useSearch();
+  const { tab, sku, action, target_budget, hope_post_id, returnTo, scrollY } = Route.useSearch();
   const [activeTab, setActiveTab] = useState<ShopTab>(tab);
   const [checkoutProduct, setCheckoutProduct] = useState<ErpInventoryItem | null>(null);
   const [detailProduct, setDetailProduct] = useState<ErpInventoryItem | null>(null);
@@ -397,6 +401,21 @@ function Shop() {
           onOpenChange={(open) => {
             if (!open) {
               setDetailProduct(null);
+              openedSkuRef.current = null;
+
+              if (returnTo === "feed") {
+                void navigate({
+                  to: "/feed",
+                  search: {
+                    tab: "feed",
+                    ...(scrollY ? { scrollY } : {}),
+                    ...(hope_post_id ? { hopePostId: hope_post_id } : {}),
+                  },
+                  replace: true,
+                });
+                return;
+              }
+
               if (sku) {
                 void navigate({ to: "/shop", search: { tab: "shopping" }, replace: true });
               }

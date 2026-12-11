@@ -64,3 +64,8 @@ export function useShopWishlist(): ShopWishlistContextValue {
   }
   return ctx;
 }
+
+/** Safe outside `/shop` — returns null when `ShopWishlistProvider` is not mounted. */
+export function useOptionalShopWishlist(): ShopWishlistContextValue | null {
+  return useContext(ShopWishlistContext);
+}

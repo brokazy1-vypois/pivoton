@@ -262,7 +262,7 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
               <HopePostMediaRow attachments={post.attachments} imageUrls={post.image_urls} />
             </div>
             {hasAttachedProducts && (
-              <HopeAttachedProductsWidget products={attachedProducts} />
+              <HopeAttachedProductsWidget products={attachedProducts} hopePostId={post.id} />
             )}
           </div>
         )}

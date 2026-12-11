@@ -67,8 +67,55 @@ export function standardMapLegendLabel(lightPreset: MapboxLightPreset): string {
   return `${formatLightPresetLabel(lightPreset)} · Mapbox Standard · Blue = members · Green = you · Teal = hopes · 3D = Avaturn avatar`;
 }
 
+function isRenderableAvatarUrl(url: string | null | undefined): url is string {
+  if (!url?.trim()) return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("data:image/")
+  );
+}
+
+function markerVariantClasses(variant: "self" | "member" | "hope", withPhoto: boolean): string {
+  if (withPhoto) {
+    if (variant === "self") {
+      return "h-10 w-10 rounded-full border-2 border-emerald-400 bg-slate-900 p-0.5 shadow-lg shadow-emerald-500/30";
+    }
+    if (variant === "member") {
+      return "h-9 w-9 rounded-full border-2 border-sky-400 bg-slate-900 p-0.5 shadow-lg shadow-sky-500/25";
+    }
+    return "h-8 w-8 rounded-full border-2 border-teal-400 bg-slate-900 p-0.5 shadow-lg shadow-primary/30";
+  }
+
+  if (variant === "self") {
+    return "h-10 w-10 border-2 border-emerald-200 bg-emerald-500 text-[10px] shadow-[0_0_18px_rgba(16,185,129,0.55)]";
+  }
+  if (variant === "member") {
+    return "h-9 w-9 border-2 border-sky-200 bg-sky-600 text-[10px] shadow-[0_0_16px_rgba(56,189,248,0.45)]";
+  }
+  return "h-8 w-8 border-2 border-white/90 bg-primary text-[9px] shadow-[0_0_14px_rgba(16,185,129,0.4)]";
+}
+
+function appendInitialsChip(
+  parent: HTMLButtonElement,
+  glow: HTMLSpanElement,
+  options: { initials: string; variant: "self" | "member" | "hope" },
+): void {
+  const chip = document.createElement("span");
+  chip.dataset.mapMarkerChip = "true";
+  chip.className = [
+    "relative z-10 grid place-items-center rounded-full font-bold text-white",
+    "transition-transform duration-200 group-hover:scale-110",
+    markerVariantClasses(options.variant, false),
+  ].join(" ");
+  chip.textContent = options.initials.slice(0, 2).toUpperCase();
+  parent.append(glow, chip);
+}
+
 export function createMapMarkerElement(options: {
   initials: string;
+  avatarImageUrl?: string | null;
   title: string;
   ariaLabel: string;
   variant: "self" | "member" | "hope";
@@ -88,22 +135,40 @@ export function createMapMarkerElement(options: {
     "absolute -bottom-1 h-2 w-6 rounded-full bg-black/50 blur-[2px] transition-transform group-hover:scale-110";
   glow.setAttribute("aria-hidden", "true");
 
-  const chip = document.createElement("span");
-  const variantClass =
-    options.variant === "self"
-      ? "h-10 w-10 border-2 border-emerald-200 bg-emerald-500 text-[10px] shadow-[0_0_18px_rgba(16,185,129,0.55)]"
-      : options.variant === "member"
-        ? "h-9 w-9 border-2 border-sky-200 bg-sky-600 text-[10px] shadow-[0_0_16px_rgba(56,189,248,0.45)]"
-        : "h-8 w-8 border-2 border-white/90 bg-primary text-[9px] shadow-[0_0_14px_rgba(16,185,129,0.4)]";
+  const avatarUrl = isRenderableAvatarUrl(options.avatarImageUrl) ? options.avatarImageUrl : null;
 
-  chip.className = [
-    "relative z-10 grid place-items-center rounded-full font-bold text-white",
-    "transition-transform group-hover:scale-110",
-    variantClass,
-  ].join(" ");
-  chip.textContent = options.initials;
+  if (avatarUrl) {
+    const chip = document.createElement("span");
+    chip.dataset.mapMarkerChip = "true";
+    chip.className = [
+      "relative z-10 flex items-center justify-center overflow-hidden",
+      "transition-transform duration-200 group-hover:scale-110",
+      markerVariantClasses(options.variant, true),
+    ].join(" ");
 
-  button.append(glow, chip);
+    const img = document.createElement("img");
+    img.src = avatarUrl;
+    img.alt = options.title;
+    img.decoding = "async";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.className = "h-full w-full rounded-full object-cover";
+    img.addEventListener("error", () => {
+      chip.remove();
+      appendInitialsChip(button, glow, {
+        initials: options.initials,
+        variant: options.variant,
+      });
+    });
+
+    chip.append(img);
+    button.append(glow, chip);
+  } else {
+    appendInitialsChip(button, glow, {
+      initials: options.initials,
+      variant: options.variant,
+    });
+  }
 
   if (options.onClick) {
     button.addEventListener("click", (event) => {

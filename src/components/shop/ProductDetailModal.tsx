@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { WishlistToggleButton } from "@/components/shop/WishlistToggleButton";
+import { useOptionalShopWishlist } from "@/context/ShopWishlistContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pivoton-erp";
@@ -28,6 +29,7 @@ export function ProductDetailModal({
   onCheckout,
 }: ProductDetailModalProps) {
   const [imageFailed, setImageFailed] = useState(false);
+  const wishlist = useOptionalShopWishlist();
 
   if (!product) return null;
 
@@ -101,7 +103,9 @@ export function ProductDetailModal({
             <X className="mr-1.5 h-4 w-4" /> Close
           </Button>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <WishlistToggleButton sku={product.pivoton_sku} productTitle={product.title} />
+            {wishlist ? (
+              <WishlistToggleButton sku={product.pivoton_sku} productTitle={product.title} />
+            ) : null}
             <Button
               type="button"
               className="bg-[#00E599] text-[#0B132B] hover:bg-[#00E599]/90"

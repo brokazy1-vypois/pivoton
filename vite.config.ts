@@ -8,7 +8,15 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   vite: {
-    envPrefix: ["VITE_", "NEXT_PUBLIC_", "TWELVE_DATA_", "GEMINI_", "ALPACA_", "GOOGLE_OAUTH_"],
+    envPrefix: [
+      "VITE_",
+      "NEXT_PUBLIC_",
+      "DAILY_",
+      "TWELVE_DATA_",
+      "GEMINI_",
+      "ALPACA_",
+      "GOOGLE_OAUTH_",
+    ],
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).

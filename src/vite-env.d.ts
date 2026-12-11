@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_POST_ATTACHMENTS_BUCKET?: string;
   readonly NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET?: string;
   readonly VITE_SUPABASE_STORAGE_BUCKET?: string;
+  readonly NEXT_PUBLIC_SUPABASE_CHAT_ATTACHMENTS_BUCKET?: string;
+  readonly VITE_SUPABASE_CHAT_ATTACHMENTS_BUCKET?: string;
   readonly NEXT_PUBLIC_ALPACA_OAUTH_CLIENT_ID?: string;
   readonly NEXT_PUBLIC_ALPACA_REDIRECT_URI?: string;
   readonly NEXT_PUBLIC_GROWTHBOOK_API_HOST?: string;
@@ -30,6 +32,11 @@ interface ImportMetaEnv {
   readonly GOOGLE_OAUTH_CLIENT_SECRET?: string;
   readonly NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?: string;
   readonly VITE_MAPBOX_ACCESS_TOKEN?: string;
+  readonly DAILY_API_KEY?: string;
+  readonly VITE_DAILY_API_KEY?: string;
+  readonly NEXT_PUBLIC_DAILY_API_KEY?: string;
+  readonly VITE_DAILY_ROOM_URL?: string;
+  readonly NEXT_PUBLIC_DAILY_ROOM_URL?: string;
 }
 
 interface ImportMeta {

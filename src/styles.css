@@ -4,6 +4,28 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@keyframes global-ai-orb-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 20px rgba(34, 211, 238, 0.35),
+      0 0 40px rgba(16, 185, 129, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 28px rgba(34, 211, 238, 0.55),
+      0 0 56px rgba(16, 185, 129, 0.35);
+  }
+}
+
+.global-ai-orb {
+  animation: global-ai-orb-pulse 2.8s ease-in-out infinite;
+}
+
+.global-ai-orb:hover {
+  transform: scale(1.08);
+}
+
 /*
  * Pivoton design system — deep navy capital-markets aesthetic with
  * emerald "protected" accents and a restrained gold for premium tiers.
@@ -546,6 +568,156 @@
 
   .hope-idea-typewriter-badge {
     animation: none;
+  }
+}
+
+/* Goal tracker — passed micro-step shimmer */
+@keyframes goal-step-shimmer {
+  0% {
+    background-position: -120% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes badge-sparkle-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(45, 212, 191, 0.55);
+    transform: scale(1.03);
+  }
+}
+
+.goal-step-passed-shimmer::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(16, 185, 129, 0.12) 45%,
+    rgba(45, 212, 191, 0.22) 50%,
+    rgba(16, 185, 129, 0.12) 55%,
+    transparent 65%
+  );
+  background-size: 200% 100%;
+  animation: goal-step-shimmer 2.8s ease-in-out infinite;
+}
+
+.badge-sparkle {
+  animation: badge-sparkle-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-step-passed-shimmer::after {
+    animation: none;
+    opacity: 0.15;
+  }
+
+  .badge-sparkle {
+    animation: none;
+  }
+}
+
+/* Goal tracker — connector arrows between steps */
+@keyframes goal-connector-flow {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes goal-connector-beam {
+  0% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+}
+
+.goal-tracker-connector--locked {
+  height: 0;
+  border-top: 2px dashed rgb(51 65 85);
+  opacity: 0.85;
+}
+
+.goal-tracker-connector-svg--active {
+  filter: drop-shadow(0 0 5px rgba(34, 211, 238, 0.55));
+}
+
+.goal-tracker-connector-svg--completed {
+  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.65));
+}
+
+.goal-tracker-connector-svg--active .goal-tracker-connector-stroke {
+  stroke-dasharray: 11 9;
+  animation: goal-connector-dash 1.35s linear infinite;
+}
+
+.goal-tracker-connector-svg--completed .goal-tracker-connector-stroke {
+  stroke-dasharray: 11 9;
+  animation: goal-connector-dash 1.05s linear infinite;
+}
+
+.goal-tracker-connector-svg--left .goal-tracker-connector-stroke {
+  animation-direction: reverse;
+}
+
+@keyframes goal-connector-dash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.goal-tracker-connector-head--active {
+  filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.9));
+  animation: goal-connector-head-pulse 2s ease-in-out infinite;
+}
+
+.goal-tracker-connector-head--completed {
+  filter: drop-shadow(0 0 5px rgba(52, 211, 153, 1));
+}
+
+@keyframes goal-connector-head-pulse {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-tracker-connector-svg--active .goal-tracker-connector-stroke,
+  .goal-tracker-connector-svg--completed .goal-tracker-connector-stroke {
+    animation: none;
+    stroke-dasharray: none;
+  }
+
+  .goal-tracker-connector-head--active {
+    animation: none;
+  }
+
+  .goal-tracker-connector-svg animate {
+    display: none;
   }
 }
 

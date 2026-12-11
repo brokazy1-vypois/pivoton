@@ -56,9 +56,35 @@ function fromVite(name: string): string {
       return import.meta.env.V0_API_KEY?.trim() ?? "";
     case "VERCEL_API_TOKEN":
       return import.meta.env.VERCEL_API_TOKEN?.trim() ?? "";
+    case "DAILY_API_KEY":
+      return import.meta.env.DAILY_API_KEY?.trim() ?? "";
+    case "VITE_DAILY_API_KEY":
+      return import.meta.env.VITE_DAILY_API_KEY?.trim() ?? "";
+    case "NEXT_PUBLIC_DAILY_API_KEY":
+      return import.meta.env.NEXT_PUBLIC_DAILY_API_KEY?.trim() ?? "";
+    case "VITE_DAILY_ROOM_URL":
+      return import.meta.env.VITE_DAILY_ROOM_URL?.trim() ?? "";
+    case "NEXT_PUBLIC_DAILY_ROOM_URL":
+      return import.meta.env.NEXT_PUBLIC_DAILY_ROOM_URL?.trim() ?? "";
     default:
       return "";
   }
+}
+
+export function getDailyApiKey(): string {
+  return getServerEnv(
+    "DAILY_API_KEY",
+    "VITE_DAILY_API_KEY",
+    "NEXT_PUBLIC_DAILY_API_KEY",
+  );
+}
+
+export function getDailyPersistentRoomUrl(): string {
+  return getServerEnv("VITE_DAILY_ROOM_URL", "NEXT_PUBLIC_DAILY_ROOM_URL");
+}
+
+export function isDailyRoomCreationConfigured(): boolean {
+  return Boolean(getDailyPersistentRoomUrl() || getDailyApiKey());
 }
 
 export function getServerEnv(key: string, ...fallbackKeys: string[]): string {

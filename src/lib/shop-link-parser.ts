@@ -29,6 +29,45 @@ export function buildShopProductUrl(sku: string, origin = ""): string {
   return `${base}/shop?tab=shopping&sku=${encodeURIComponent(sku)}`;
 }
 
+export function normalizeShopProductSku(raw: string | null | undefined): string | null {
+  const sku = raw?.trim();
+  return sku ? sku : null;
+}
+
+/** TanStack Router search params for opening a product on the shop tab. */
+export function shopProductDetailSearch(sku: string) {
+  const normalized = normalizeShopProductSku(sku);
+  if (!normalized) return null;
+  return { tab: "shopping" as const, sku: normalized };
+}
+
+export type ShopProductHopeFeedReturnSearch = {
+  tab: "shopping";
+  sku: string;
+  returnTo: "feed";
+  hope_post_id?: string;
+  scrollY?: string;
+};
+
+/** Shop deep link when leaving Hope Feed (View fallback / Buy) — encodes return context. */
+export function shopProductSearchFromHopeFeed(
+  sku: string,
+  ctx?: { hopePostId?: string },
+): ShopProductHopeFeedReturnSearch | null {
+  const base = shopProductDetailSearch(sku);
+  if (!base) return null;
+
+  const scrollY =
+    typeof window !== "undefined" ? String(Math.round(window.scrollY)) : undefined;
+
+  return {
+    ...base,
+    returnTo: "feed",
+    ...(ctx?.hopePostId?.trim() ? { hope_post_id: ctx.hopePostId.trim() } : {}),
+    ...(scrollY ? { scrollY } : {}),
+  };
+}
+
 export function extractMarketplaceLink(content: string): string | null {
   const links = extractMarketplaceLinks(content);
   return links[0] ?? null;

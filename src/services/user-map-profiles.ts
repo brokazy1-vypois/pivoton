@@ -154,6 +154,15 @@ export async function fetchRegisteredUserLocation(userId: string): Promise<UserM
   };
 }
 
+/** One map pin per user — later entries in the array win on duplicate user_id. */
+export function dedupeUserMapProfilesByUserId(profiles: UserMapProfile[]): UserMapProfile[] {
+  const byUserId = new Map<string, UserMapProfile>();
+  for (const profile of profiles) {
+    byUserId.set(profile.user_id, profile);
+  }
+  return Array.from(byUserId.values());
+}
+
 export function filterProfilesInBounds(
   profiles: UserMapProfile[],
   bounds: MapViewportBounds,

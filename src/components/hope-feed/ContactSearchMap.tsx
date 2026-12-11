@@ -22,9 +22,11 @@ import { getMapboxAccessToken } from "@/lib/mapbox-env";
 import { MapAvatarModelManager, profileHasMapAvatar } from "@/lib/mapbox-avatar-models";
 import {
   boundsFromMapboxLngLatBounds,
+  dedupeHopePostsByUserForMap,
   type GeoCoordinate,
   type MapViewportBounds,
 } from "@/lib/hope-geo";
+import { dedupeUserMapProfilesByUserId } from "@/services/user-map-profiles";
 import type { HopePost } from "@/types/hope-post";
 import type { UserMapProfile } from "@/types/user-map-profile";
 
@@ -48,6 +50,7 @@ interface ContactSearchMapProps {
   currentUserId?: string | null;
   selectedPostId: string | null;
   focusUserId: string | null;
+  memberAvatarUrls?: Record<string, string>;
   onBoundsChange: (bounds: MapViewportBounds) => void;
   onSelectPost: (postId: string) => void;
   onLocationClick?: (click: MapLocationClick) => void;
@@ -62,6 +65,7 @@ export function ContactSearchMap({
   currentUserId,
   selectedPostId,
   focusUserId,
+  memberAvatarUrls = {},
   onBoundsChange,
   onSelectPost,
   onLocationClick,
@@ -70,6 +74,7 @@ export function ContactSearchMap({
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const postMarkersRef = useRef<Map<string, mapboxgl.Marker>>(new Map());
   const userMarkersRef = useRef<Map<string, mapboxgl.Marker>>(new Map());
+  const hopeMarkerPostByUserRef = useRef<Map<string, string>>(new Map());
   const avatarManagerRef = useRef<MapAvatarModelManager | null>(null);
   const onBoundsChangeRef = useRef(onBoundsChange);
   const onSelectPostRef = useRef(onSelectPost);
@@ -281,14 +286,17 @@ export function ContactSearchMap({
     userMarkersRef.current.forEach((marker) => marker.remove());
     userMarkersRef.current.clear();
 
-    const flatUsers = users.filter((profile) => !profileHasMapAvatar(profile));
-    const avatarUsers = users.filter((profile) => profileHasMapAvatar(profile));
+    const dedupedUsers = dedupeUserMapProfilesByUserId(users);
+
+    const flatUsers = dedupedUsers.filter((profile) => !profileHasMapAvatar(profile));
+    const avatarUsers = dedupedUsers.filter((profile) => profileHasMapAvatar(profile));
 
     for (const profile of flatUsers) {
       const isSelf = profile.user_id === currentUserId;
       const initials = (profile.avatar || profile.full_name).slice(0, 2).toUpperCase();
       const el = createMapMarkerElement({
         initials,
+        avatarImageUrl: memberAvatarUrls[profile.user_id],
         title: `${profile.full_name}${profile.region ? ` · ${profile.region}` : ""}`,
         ariaLabel: `Member ${profile.full_name}`,
         variant: isSelf ? "self" : "member",
@@ -302,11 +310,11 @@ export function ContactSearchMap({
       currentUserId,
       focusUserId,
     });
-  }, [users, mapReady, currentUserId, focusUserId]);
+  }, [users, mapReady, currentUserId, focusUserId, memberAvatarUrls]);
 
   useEffect(() => {
     userMarkersRef.current.forEach((marker, userId) => {
-      const chip = marker.getElement().querySelector("span.relative");
+      const chip = marker.getElement().querySelector("[data-map-marker-chip]");
       if (!chip) return;
       const isFocused = userId === focusUserId;
       chip.classList.toggle("ring-4", isFocused);
@@ -322,12 +330,17 @@ export function ContactSearchMap({
 
     postMarkersRef.current.forEach((marker) => marker.remove());
     postMarkersRef.current.clear();
+    hopeMarkerPostByUserRef.current.clear();
 
-    for (const post of posts) {
-      if (post.latitude == null || post.longitude == null) continue;
+    const dedupedUsers = dedupeUserMapProfilesByUserId(users);
+    const memberUserIds = new Set(dedupedUsers.map((profile) => profile.user_id));
+
+    for (const post of dedupeHopePostsByUserForMap(posts)) {
+      if (memberUserIds.has(post.user_id)) continue;
 
       const el = createMapMarkerElement({
-        initials: post.author_avatar?.slice(0, 2) ?? "H",
+        initials: post.author_avatar?.slice(0, 2) ?? post.author_name.slice(0, 2).toUpperCase(),
+        avatarImageUrl: memberAvatarUrls[post.user_id],
         title: post.author_name,
         ariaLabel: `Hope by ${post.author_name}`,
         variant: "hope",
@@ -335,21 +348,23 @@ export function ContactSearchMap({
       });
 
       const marker = attachMapMarker(map, el, post.longitude, post.latitude);
-      postMarkersRef.current.set(post.id, marker);
+      postMarkersRef.current.set(post.user_id, marker);
+      hopeMarkerPostByUserRef.current.set(post.user_id, post.id);
     }
-  }, [posts, mapReady]);
+  }, [posts, users, mapReady, memberAvatarUrls]);
 
   useEffect(() => {
-    postMarkersRef.current.forEach((marker, postId) => {
-      const chip = marker.getElement().querySelector("span.relative");
+    postMarkersRef.current.forEach((marker, userId) => {
+      const chip = marker.getElement().querySelector("[data-map-marker-chip]");
       if (!chip) return;
-      const isSelected = postId === selectedPostId;
+      const mappedPostId = hopeMarkerPostByUserRef.current.get(userId);
+      const isSelected = Boolean(selectedPostId && mappedPostId === selectedPostId);
       chip.classList.toggle("ring-4", isSelected);
       chip.classList.toggle("ring-primary/70", isSelected);
       chip.classList.toggle("scale-125", isSelected);
       marker.getElement().style.zIndex = isSelected ? "30" : "10";
     });
-  }, [selectedPostId]);
+  }, [selectedPostId, posts]);
 
   useEffect(() => {
     const map = mapRef.current;

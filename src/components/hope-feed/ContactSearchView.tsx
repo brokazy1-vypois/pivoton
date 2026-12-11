@@ -6,6 +6,7 @@ import { ContactSearchMap, type MapLocationClick } from "@/components/hope-feed/
 import { ContactUserSearchBar } from "@/components/hope-feed/ContactUserSearchBar";
 import { TrendingHopesPanel } from "@/components/hope-feed/TrendingHopesPanel";
 import { MapLocationDetailPanel } from "@/components/hangout/MapLocationDetailPanel";
+import { useProfileAvatar } from "@/context/ProfileAvatarContext";
 import { useHangout } from "@/context/HangoutContext";
 import { useUserMapCenter } from "@/hooks/useUserMapCenter";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/hope-geo";
 import { fetchVenueAtCoordinate, pickPoiFromMapFeatures, buildFallbackVenue } from "@/lib/mapbox-places";
 import {
+  dedupeUserMapProfilesByUserId,
   fetchAllUserMapProfiles,
   filterProfilesInBounds,
   formatUserMapLocation,
@@ -59,6 +61,8 @@ export function ContactSearchView({
     userId: string;
   } | null>(null);
 
+  const { getAvatarMedia, prefetchAvatarMedia } = useProfileAvatar();
+
   const profilesQuery = useQuery({
     queryKey: ["user-map-profiles"],
     queryFn: fetchAllUserMapProfiles,
@@ -82,20 +86,50 @@ export function ContactSearchView({
 
   const nearbyUsers = useMemo(() => {
     const inBounds = filterProfilesInBounds(allProfiles, bounds);
-    if (!mapFocus) return inBounds;
+    if (!mapFocus) return dedupeUserMapProfilesByUserId(inBounds);
 
     const focusedProfile = allProfiles.find((profile) => profile.user_id === mapFocus.userId);
     if (!focusedProfile || inBounds.some((profile) => profile.user_id === mapFocus.userId)) {
-      return inBounds;
+      return dedupeUserMapProfilesByUserId(inBounds);
     }
 
-    return [focusedProfile, ...inBounds];
+    return dedupeUserMapProfilesByUserId([focusedProfile, ...inBounds]);
   }, [allProfiles, bounds, mapFocus]);
 
   const trendingPosts = useMemo(
     () => rankTrendingHopePosts(geoPosts, bounds, replyCountByPost, 12),
     [geoPosts, bounds, replyCountByPost],
   );
+
+  const avatarPrefetchIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const profile of nearbyUsers) ids.add(profile.user_id);
+    for (const post of geoPosts) {
+      if (post.latitude != null && post.longitude != null) ids.add(post.user_id);
+    }
+    return Array.from(ids);
+  }, [nearbyUsers, geoPosts]);
+
+  const [avatarRevision, setAvatarRevision] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all(avatarPrefetchIds.map((userId) => prefetchAvatarMedia(userId))).then(() => {
+      if (!cancelled) setAvatarRevision((value) => value + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [avatarPrefetchIds, prefetchAvatarMedia]);
+
+  const memberAvatarUrls = useMemo(() => {
+    const urls: Record<string, string> = {};
+    for (const userId of avatarPrefetchIds) {
+      const imageUrl = getAvatarMedia(userId)?.avatarImageUrl;
+      if (imageUrl) urls[userId] = imageUrl;
+    }
+    return urls;
+  }, [avatarPrefetchIds, getAvatarMedia, avatarRevision]);
 
   const activeLabel = mapFocus?.label ?? geoLabel;
   const flyToCenter = mapFocus?.center ?? (isLocating ? null : geoCenter);
@@ -170,6 +204,7 @@ export function ContactSearchView({
               currentUserId={user?.id ?? null}
               selectedPostId={selectedPostId}
               focusUserId={mapFocus?.userId ?? null}
+              memberAvatarUrls={memberAvatarUrls}
               onBoundsChange={setBounds}
               onSelectPost={handleSelectPost}
               onLocationClick={handleMapLocationClick}

@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HoverMagnifierThumbnail } from "@/components/hope-feed/ImageCursorMagnifier";
 import { HopeImageLightbox } from "@/components/hope-feed/HopeImageLightbox";
 import { Button } from "@/components/ui/button";
+import { useResolvedMediaUrls } from "@/hooks/useResolvedMediaUrl";
 import { cn } from "@/lib/utils";
 
 interface HopeImageCarouselProps {
@@ -156,6 +157,8 @@ function PassiveScrollIndicator({
 }
 
 export function HopeImageCarousel({ images }: HopeImageCarouselProps) {
+  const resolvedImages = useResolvedMediaUrls(images);
+  const displayImages = images.map((url, index) => resolvedImages[index] || url);
   const dragStateRef = useRef({ suppressClick: false });
   const pointerSessionRef = useRef<{
     pointerId: number;

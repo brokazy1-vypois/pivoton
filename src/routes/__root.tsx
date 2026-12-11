@@ -20,6 +20,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ChatProvider } from "@/context/ChatContext";
 import { HangoutProvider } from "@/context/HangoutContext";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
+import { GlobalAIAssistant } from "@/components/global-ai/GlobalAIAssistant";
 import { HangoutSchedulingModal } from "@/components/hangout/HangoutSchedulingModal";
 import { PeerCallModal } from "@/components/chat/PeerCallModal";
 import { PremiumCallUpgradeModal } from "@/components/chat/PremiumCallUpgradeModal";
@@ -163,6 +164,7 @@ function RootComponent() {
                   <PeerCallModal />
                   <PremiumCallUpgradeModal />
                   <HangoutSchedulingModal />
+                  <GlobalAIAssistant />
                   <Toaster position="top-center" />
                   <Analytics />
                   <SpeedInsights />

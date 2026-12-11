@@ -1,0 +1,86 @@
+import { Sparkle, TrendingDown, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { FinanceAgentProvider } from "@/context/FinanceAgentContext";
+import { FinanceAgentChat } from "@/components/dashboard/FinanceAgentChat";
+import { AIVoiceBroker } from "@/components/dashboard/AIVoiceBroker";
+import { DASHBOARD_PORTFOLIO } from "@/data/dashboard-portfolio";
+
+export function DashboardOverviewPanel() {
+  const { protectionPercent, protectionNote, positions, brokerCalls } = DASHBOARD_PORTFOLIO;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="space-y-6">
+        <div className="panel p-7">
+          <h2 className="text-sm font-semibold">Protection status</h2>
+          <div className="mt-5 flex items-baseline gap-3">
+            <span className="font-display text-3xl font-semibold">{protectionPercent}%</span>
+            <span className="text-xs text-muted-foreground">of portfolio in covered positions</span>
+          </div>
+          <Progress value={protectionPercent} className="mt-4" />
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{protectionNote}</p>
+        </div>
+
+        <div className="panel p-7">
+          <h2 className="text-sm font-semibold">Open positions</h2>
+          <ul className="mt-5 divide-y divide-border">
+            {positions.map((p) => (
+              <li key={p.name} className="flex items-center gap-4 py-4">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium">{p.name}</div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    {p.covered ? "Covered · max 3% loss fee" : "Uncovered"}
+                  </div>
+                </div>
+                <span className="ml-auto text-sm">{p.value}</span>
+                <span
+                  className={`flex w-16 justify-end gap-1 text-sm ${p.up ? "text-primary" : "text-destructive"}`}
+                >
+                  {p.up ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+                  {p.change}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="panel p-7">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Tracked broker calls</h2>
+            <Button variant="ghost" size="sm">
+              <Sparkle className="mr-1.5 h-3.5 w-3.5" /> Auto-compose report
+            </Button>
+          </div>
+          <ul className="mt-5 divide-y divide-border">
+            {brokerCalls.map((c) => (
+              <li key={c.broker + c.date} className="flex items-center gap-4 py-4 text-sm">
+                <div>
+                  <div className="font-medium">{c.broker}</div>
+                  <div className="text-[11px] text-muted-foreground">{c.room}</div>
+                </div>
+                <span className="ml-auto text-xs text-muted-foreground">{c.date}</span>
+                <span className={`w-16 text-right ${c.up ? "text-primary" : "text-destructive"}`}>
+                  {c.result}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <FinanceAgentProvider>
+          <div className="panel flex min-h-[480px] flex-col bg-[#0B0E14] p-7">
+            <h2 className="text-sm font-semibold">AI finance agent</h2>
+            <FinanceAgentChat />
+          </div>
+
+          <div className="panel flex min-h-[340px] flex-col bg-[#0B0E14] p-7">
+            <AIVoiceBroker />
+          </div>
+        </FinanceAgentProvider>
+      </div>
+    </div>
+  );
+}

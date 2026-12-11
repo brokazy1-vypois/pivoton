@@ -5,9 +5,34 @@ export interface ChatParticipant {
   last_read_at: string | null;
 }
 
+export type ChatConversationKind = "direct" | "group";
+
+export type ChatAttachmentKind = "image" | "video" | "gif" | "document";
+
+export interface ChatMessageAttachment {
+  url: string;
+  name: string;
+  size: number;
+  mimeType: string;
+  kind: ChatAttachmentKind;
+}
+
+export type PendingChatAttachmentStatus = "compressing" | "uploading" | "ready" | "error";
+
+export interface PendingChatAttachment {
+  key: string;
+  file: File;
+  status: PendingChatAttachmentStatus;
+  statusLabel?: string;
+  attachment?: ChatMessageAttachment;
+  errorMessage?: string;
+}
+
 export interface ChatConversation {
   id: string;
   direct_key: string | null;
+  kind?: ChatConversationKind;
+  title?: string | null;
   created_at: string;
   updated_at: string;
   participants?: ChatParticipant[];

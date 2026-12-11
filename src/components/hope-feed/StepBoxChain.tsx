@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -46,51 +46,169 @@ interface StepBoxChainProps {
   onOpenGoalDetails?: () => void;
 }
 
+type ConnectorState = "locked" | "active" | "completed";
+
+function isMilestoneVerified(milestone: GoalMilestone): boolean {
+  return milestone.is_completed || milestone.verification_status === "verified";
+}
+
+function resolveConnectorState(
+  milestone: GoalMilestone,
+  index: number,
+  milestones: GoalMilestone[],
+  isLastStep: boolean,
+  goalActive: boolean,
+): ConnectorState {
+  if (isLastStep) {
+    if (goalActive || isMilestoneVerified(milestone)) return "completed";
+    if (isStepUnlocked(milestones, index)) return "active";
+    return "locked";
+  }
+  if (isMilestoneVerified(milestone)) return "completed";
+  if (isStepUnlocked(milestones, index)) return "active";
+  return "locked";
+}
+
 function HorizontalArrow({
-  active,
+  state,
   direction = "right",
 }: {
-  active: boolean;
+  state: ConnectorState;
   direction?: "left" | "right";
 }) {
-  const iconClass = cn(
-    "h-3.5 w-3.5 shrink-0",
-    active ? "text-emerald-400" : "text-muted-foreground/55",
+  const uid = useId().replace(/:/g, "");
+  const gradId = `${uid}-connector-grad`;
+  const isLeft = direction === "left";
+  const completed = state === "completed";
+
+  const shellClass =
+    "flex h-11 w-12 shrink-0 items-center justify-center overflow-visible sm:w-16";
+
+  if (state === "locked") {
+    return (
+      <motion.div
+        className={shellClass}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.35 }}
+        aria-hidden
+      >
+        {isLeft ? (
+          <>
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+            <div className="goal-tracker-connector--locked mx-0.5 min-w-0 flex-1" />
+          </>
+        ) : (
+          <>
+            <div className="goal-tracker-connector--locked mx-0.5 min-w-0 flex-1" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+          </>
+        )}
+      </motion.div>
+    );
+  }
+
+  const svgClass = cn(
+    "goal-tracker-connector-svg mx-0.5 h-3 min-w-0 flex-1",
+    completed ? "goal-tracker-connector-svg--completed" : "goal-tracker-connector-svg--active",
+    isLeft && "goal-tracker-connector-svg--left",
   );
+
+  const headFill = completed ? "#34d399" : "#22d3ee";
+  const headPoints = isLeft ? "11,6 17,2.5 17,9.5" : "49,6 43,2.5 43,9.5";
+  const lineX1 = isLeft ? 14 : 3;
+  const lineX2 = isLeft ? 58 : 47;
 
   return (
     <motion.div
-      className="flex h-11 w-12 shrink-0 items-center justify-center sm:w-16"
-      initial={{ opacity: 0, scaleX: 0.3 }}
-      animate={{ opacity: 1, scaleX: 1 }}
+      className={shellClass}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.35 }}
       aria-hidden
     >
-      {direction === "left" ? (
-        <>
-          <ArrowLeft className={iconClass} />
-          <div
-            className={cn(
-              "mx-0.5 min-w-0 flex-1",
-              active
-                ? "h-0.5 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.4)]"
-                : "h-0 border-t-2 border-dashed border-muted-foreground/45",
-            )}
-          />
-        </>
-      ) : (
-        <>
-          <div
-            className={cn(
-              "mx-0.5 min-w-0 flex-1",
-              active
-                ? "h-0.5 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.4)]"
-                : "h-0 border-t-2 border-dashed border-muted-foreground/45",
-            )}
-          />
-          <ArrowRight className={iconClass} />
-        </>
-      )}
+      <svg
+        className={svgClass}
+        viewBox="0 0 60 12"
+        preserveAspectRatio="none"
+        role="presentation"
+      >
+        <defs>
+          <linearGradient
+            id={gradId}
+            gradientUnits="userSpaceOnUse"
+            x1="0"
+            y1="6"
+            x2="60"
+            y2="6"
+          >
+            <stop
+              offset="0"
+              stopColor={completed ? "#10b981" : "#334155"}
+            >
+              <animate
+                attributeName="offset"
+                values={isLeft ? "1;2.2" : "-0.8;0.4"}
+                dur={completed ? "2s" : "2.4s"}
+                repeatCount="indefinite"
+              />
+            </stop>
+            <stop
+              offset="0.45"
+              stopColor={completed ? "#06b6d4" : "#06b6d4"}
+            >
+              <animate
+                attributeName="offset"
+                values={isLeft ? "0.55;1.75" : "-0.25;0.95"}
+                dur={completed ? "2s" : "2.4s"}
+                repeatCount="indefinite"
+              />
+            </stop>
+            <stop
+              offset="0.55"
+              stopColor={completed ? "#34d399" : "#22d3ee"}
+            >
+              <animate
+                attributeName="offset"
+                values={isLeft ? "0.65;1.85" : "-0.15;1.05"}
+                dur={completed ? "2s" : "2.4s"}
+                repeatCount="indefinite"
+              />
+            </stop>
+            <stop
+              offset="1"
+              stopColor={completed ? "#10b981" : "#334155"}
+            >
+              <animate
+                attributeName="offset"
+                values={isLeft ? "1.2;2.4" : "-0.2;1"}
+                dur={completed ? "2s" : "2.4s"}
+                repeatCount="indefinite"
+              />
+            </stop>
+          </linearGradient>
+        </defs>
+        <line
+          className="goal-tracker-connector-stroke"
+          x1={lineX1}
+          y1="6"
+          x2={lineX2}
+          y2="6"
+          stroke={`url(#${gradId})`}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        <polygon
+          className={cn(
+            "goal-tracker-connector-head",
+            completed
+              ? "goal-tracker-connector-head--completed"
+              : "goal-tracker-connector-head--active",
+          )}
+          points={headPoints}
+          fill={headFill}
+        />
+      </svg>
     </motion.div>
   );
 }
@@ -552,9 +670,14 @@ export function StepBoxChain({
   const segments: ReactNode[] = [];
 
   milestones.forEach((milestone, index) => {
-    const prevDone = index === 0 || milestones[index - 1]?.is_completed;
     const isLastStep = index === milestones.length - 1;
-    const stepComplete = Boolean(prevDone && milestone.is_completed);
+    const connectorState = resolveConnectorState(
+      milestone,
+      index,
+      milestones,
+      isLastStep,
+      goalActive,
+    );
 
     segments.push(
       <StepBox
@@ -571,7 +694,7 @@ export function StepBoxChain({
     segments.push(
       <HorizontalArrow
         key={`arrow-${milestone.id}`}
-        active={isLastStep ? goalActive : stepComplete}
+        state={connectorState}
         direction={arrowDirection}
       />,
     );

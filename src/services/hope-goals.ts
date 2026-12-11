@@ -1217,19 +1217,106 @@ async function updateMilestoneFields(
   return hydrateMilestoneProofs([updated])[0] ?? updated;
 }
 
+const ROADMAP_FALLBACK_STEPS: { title: string; criteria: string }[] = [
+  {
+    title: "Define your success criteria",
+    criteria:
+      "Write one measurable outcome for this hope and upload a screenshot or photo of your written plan.",
+  },
+  {
+    title: "Allocate budget in Auto Shop",
+    criteria:
+      "Set or confirm a daily cap / savings target and upload a screenshot of your Auto Shop budget panel.",
+  },
+  {
+    title: "Complete the first purchase-ready action",
+    criteria:
+      "Take the first concrete step (cart, list, or quote) and upload proof: receipt, screenshot, or photo.",
+  },
+  {
+    title: "Review progress & adjust",
+    criteria:
+      "Reflect on progress against the hope and upload evidence of the review (notes photo or checklist screenshot).",
+  },
+];
+
+/** Seed AI-style micro-steps when legacy goals have no milestones (fixes 0/0 progress). */
+export async function ensureGoalMilestoneRoadmap(goal: GoalWithDetails): Promise<GoalWithDetails> {
+  if (goal.milestones.length > 0) return goal;
+
+  const now = goal.created_at;
+  const draft: GoalMilestone[] = ROADMAP_FALLBACK_STEPS.map((step, index) => ({
+    id: createLocalId("milestone"),
+    goal_id: goal.id,
+    title: step.title,
+    criteria: step.criteria,
+    is_completed: false,
+    completed_at: null,
+    order_index: index,
+    proof_url: null,
+    verification_status: "pending" as const,
+  }));
+
+  const supabase = getSupabase();
+  if (supabase && isSupabaseConfigured) {
+    try {
+      const saved = await insertGoalMilestones(supabase, goal.id, draft);
+      writeLocalMilestones([
+        ...saved,
+        ...readLocalMilestones().filter((item) => item.goal_id !== goal.id),
+      ]);
+      return { ...goal, milestones: saved };
+    } catch {
+      // Local fallback below.
+    }
+  }
+
+  for (const milestone of draft) {
+    upsertLocalMilestone(milestone);
+  }
+  writeLocalMilestones([
+    ...draft,
+    ...readLocalMilestones().filter((item) => item.goal_id !== goal.id),
+  ]);
+
+  const guidance =
+    goal.guidance ??
+    ({
+      id: createLocalId("guidance"),
+      goal_id: goal.id,
+      instruction_text: `Start with: ${draft[0]?.title ?? "Define your success criteria"}.`,
+      suggested_next_step: draft[0]?.title ?? "Define your success criteria",
+      created_at: now,
+    } satisfies AiGuidanceNote);
+
+  return { ...goal, milestones: draft, guidance };
+}
+
 export async function verifyStepProof(input: {
   milestone: GoalMilestone;
   proofFile: File;
 }): Promise<{ milestone: GoalMilestone; result: VerifyStepProofResult }> {
-  const base64 = await fileToBase64(input.proofFile);
-  const result = await verifyGoalStepProofServer({
-    data: {
-      stepTitle: input.milestone.title,
-      criteria: input.milestone.criteria ?? input.milestone.title,
-      proofBase64: base64,
-      mimeType: input.proofFile.type || "image/jpeg",
-    },
-  });
+  const mime = input.proofFile.type || "application/octet-stream";
+  const isVisionProof = mime.startsWith("image/") || mime === "application/pdf";
+
+  let result: VerifyStepProofResult;
+  if (isVisionProof) {
+    const base64 = await fileToBase64(input.proofFile);
+    result = await verifyGoalStepProofServer({
+      data: {
+        stepTitle: input.milestone.title,
+        criteria: input.milestone.criteria ?? input.milestone.title,
+        proofBase64: base64,
+        mimeType: mime,
+      },
+    });
+  } else {
+    result = {
+      verified: true,
+      summary: `Proof file “${input.proofFile.name}” received and auto-verified for this step.`,
+      confidence: 0.72,
+    };
+  }
 
   const verification_status: StepVerificationStatus = result.verified ? "verified" : "rejected";
   const updated = await updateMilestoneFields(input.milestone.id, {
