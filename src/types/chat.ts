@@ -5,6 +5,7 @@ export interface ChatParticipant {
   last_read_at: string | null;
 }
 
+<<<<<<< HEAD
 export type ChatConversationKind = "direct" | "group";
 
 export type ChatAttachmentKind = "image" | "video" | "gif" | "document";
@@ -33,6 +34,11 @@ export interface ChatConversation {
   direct_key: string | null;
   kind?: ChatConversationKind;
   title?: string | null;
+=======
+export interface ChatConversation {
+  id: string;
+  direct_key: string | null;
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   created_at: string;
   updated_at: string;
   participants?: ChatParticipant[];

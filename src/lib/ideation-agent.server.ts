@@ -1,9 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { GoogleGenAI } from "@google/genai";
 import { IDEATION_API_CATALOG, recommendApisFromText } from "@/data/ideation-api-catalog";
+<<<<<<< HEAD
 import { getGeminiApiKey, isV0PlatformConfigured } from "@/lib/server-env";
 import { ensurePrototypeHtml, isValidRunnableHtml } from "@/lib/prototype-sandbox";
 import { runV0Ideation } from "@/lib/v0-ideation.server";
+=======
+import { getGeminiApiKey } from "@/lib/server-env";
+import { ensurePrototypeHtml, isValidRunnableHtml } from "@/lib/prototype-sandbox";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import type { IdeationAgentResponse, IdeationChatRequest } from "@/types/ideation";
 
 function extractData(ctx: unknown): Record<string, unknown> {
@@ -183,7 +188,10 @@ export const ideationChatServer = createServerFn({ method: "POST" }).handler(
     const isApiConnected = Boolean(data.isApiConnected);
     const connectedApiIds = (data.connectedApiIds as string[]) ?? [];
     const geminiApiKey = String(data.geminiApiKey ?? "").trim() || undefined;
+<<<<<<< HEAD
     const v0ChatId = String(data.v0ChatId ?? "").trim() || undefined;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
     if (!prompt) {
       throw new Error("Prompt is required.");
@@ -199,6 +207,7 @@ export const ideationChatServer = createServerFn({ method: "POST" }).handler(
       originalPrompt,
       isApiConnected,
       connectedApiIds,
+<<<<<<< HEAD
       v0ChatId,
     };
 
@@ -239,6 +248,9 @@ export const ideationChatServer = createServerFn({ method: "POST" }).handler(
       }
     }
 
+=======
+    };
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     const apiKey = resolveRequestGeminiKey(request);
 
     if (!apiKey) {

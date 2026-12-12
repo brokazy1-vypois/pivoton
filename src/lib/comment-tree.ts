@@ -64,6 +64,7 @@ export function groupCommentsByPost(
   }
   return grouped;
 }
+<<<<<<< HEAD
 
 /** Most recently created comment in a flat list (spotlight snippet). */
 export function getLatestHopeComment(comments: HopeComment[]): HopeComment | null {
@@ -78,3 +79,5 @@ export function latestCommentAsSpotlightTree(comments: HopeComment[]): CommentNo
   if (!latest) return [];
   return [{ ...latest, children: [] }];
 }
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2

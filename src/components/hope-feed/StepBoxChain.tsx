@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { useId, useRef, useState, type ReactNode } from "react";
+=======
+import { useRef, useState, type ReactNode } from "react";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -46,6 +50,7 @@ interface StepBoxChainProps {
   onOpenGoalDetails?: () => void;
 }
 
+<<<<<<< HEAD
 type ConnectorState = "locked" | "active" | "completed";
 
 function isMilestoneVerified(milestone: GoalMilestone): boolean {
@@ -209,6 +214,53 @@ function HorizontalArrow({
           fill={headFill}
         />
       </svg>
+=======
+function HorizontalArrow({
+  active,
+  direction = "right",
+}: {
+  active: boolean;
+  direction?: "left" | "right";
+}) {
+  const iconClass = cn(
+    "h-3.5 w-3.5 shrink-0",
+    active ? "text-emerald-400" : "text-muted-foreground/55",
+  );
+
+  return (
+    <motion.div
+      className="flex h-11 w-12 shrink-0 items-center justify-center sm:w-16"
+      initial={{ opacity: 0, scaleX: 0.3 }}
+      animate={{ opacity: 1, scaleX: 1 }}
+      transition={{ duration: 0.35 }}
+      aria-hidden
+    >
+      {direction === "left" ? (
+        <>
+          <ArrowLeft className={iconClass} />
+          <div
+            className={cn(
+              "mx-0.5 min-w-0 flex-1",
+              active
+                ? "h-0.5 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.4)]"
+                : "h-0 border-t-2 border-dashed border-muted-foreground/45",
+            )}
+          />
+        </>
+      ) : (
+        <>
+          <div
+            className={cn(
+              "mx-0.5 min-w-0 flex-1",
+              active
+                ? "h-0.5 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.4)]"
+                : "h-0 border-t-2 border-dashed border-muted-foreground/45",
+            )}
+          />
+          <ArrowRight className={iconClass} />
+        </>
+      )}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     </motion.div>
   );
 }
@@ -670,6 +722,7 @@ export function StepBoxChain({
   const segments: ReactNode[] = [];
 
   milestones.forEach((milestone, index) => {
+<<<<<<< HEAD
     const isLastStep = index === milestones.length - 1;
     const connectorState = resolveConnectorState(
       milestone,
@@ -678,6 +731,11 @@ export function StepBoxChain({
       isLastStep,
       goalActive,
     );
+=======
+    const prevDone = index === 0 || milestones[index - 1]?.is_completed;
+    const isLastStep = index === milestones.length - 1;
+    const stepComplete = Boolean(prevDone && milestone.is_completed);
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
     segments.push(
       <StepBox
@@ -694,7 +752,11 @@ export function StepBoxChain({
     segments.push(
       <HorizontalArrow
         key={`arrow-${milestone.id}`}
+<<<<<<< HEAD
         state={connectorState}
+=======
+        active={isLastStep ? goalActive : stepComplete}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         direction={arrowDirection}
       />,
     );

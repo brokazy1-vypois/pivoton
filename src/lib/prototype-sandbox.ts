@@ -343,7 +343,10 @@ export function filterPublicEnvVars(envVars: Record<string, string>): Record<str
       if (/SECRET|PASSWORD|PRIVATE/i.test(key)) return false;
       if (/STRIPE_SECRET|SK_TEST|SK_LIVE/i.test(key)) return false;
       if (/^GEMINI_|^VITE_GEMINI_/i.test(key)) return false;
+<<<<<<< HEAD
       if (/^V0_|^VERCEL_/i.test(key)) return false;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       return true;
     }),
   );

@@ -13,7 +13,10 @@ import {
 import { extractShoppingQuery } from "@/lib/hope-shopping-intent";
 import { searchMarketplaceProducts } from "@/lib/product-semantic-search";
 import { extractMarketplaceLinks, extractShopProductSkus } from "@/lib/shop-link-parser";
+<<<<<<< HEAD
 import { useResolvedMediaUrl } from "@/hooks/useResolvedMediaUrl";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { cn } from "@/lib/utils";
 import { uploadHopePostAttachments } from "@/services/hope-post-attachments";
 import type { ErpInventoryItem } from "@/types/erp";

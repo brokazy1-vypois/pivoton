@@ -8,7 +8,10 @@ interface GeminiKeyPanelProps {
   onEnvVarChange: (key: string, value: string) => void;
   onRegenerate?: () => void;
   compact?: boolean;
+<<<<<<< HEAD
   isV0Active?: boolean;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 export function GeminiKeyPanel({
@@ -16,11 +19,15 @@ export function GeminiKeyPanel({
   onEnvVarChange,
   onRegenerate,
   compact = false,
+<<<<<<< HEAD
   isV0Active = false,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }: GeminiKeyPanelProps) {
   const isConfigured = hasGeminiKeyConfigured(envVars);
   const storedKey = envVars.GEMINI_API_KEY ?? "";
 
+<<<<<<< HEAD
   if (isV0Active) {
     return (
       <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-4">
@@ -50,6 +57,8 @@ export function GeminiKeyPanel({
     );
   }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   if (isConfigured && compact) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2">

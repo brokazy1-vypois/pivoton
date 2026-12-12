@@ -1,12 +1,18 @@
 import { forwardRef, useMemo, useState } from "react";
+<<<<<<< HEAD
 import { evaluateHopeIdea } from "@/lib/hope-idea-evaluator";
 import { DynamicTypewriterBadge } from "@/components/hope-feed/DynamicTypewriterBadge";
 import { HopeIdeaEvaluatorModal } from "@/components/hope-feed/HopeIdeaEvaluatorModal";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { Heart, MessageCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { HopeAttachedProductsWidget } from "@/components/hope-feed/HopeAttachedProductsWidget";
 import { HopeCommentThread } from "@/components/hope-feed/HopeCommentThread";
+<<<<<<< HEAD
 import { HopeSponsorAdFrame } from "@/components/hope-feed/HopeSponsorAdFrame";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { GoalTrackButton } from "@/components/hope-feed/GoalTrackButton";
 import { HopePostEditor } from "@/components/hope-feed/HopePostEditor";
 import {
@@ -68,8 +74,11 @@ interface HopePostCardProps {
   initialGoalTracked?: boolean;
   skipGoalLookup?: boolean;
   onGoalConverted?: (goal: GoalWithDetails) => void;
+<<<<<<< HEAD
   /** Enable nested contextual sponsor ads inside the comment thread (main feed). */
   nestedSponsorAds?: boolean;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function HopePostCard(
@@ -91,14 +100,20 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     initialGoalTracked,
     skipGoalLookup,
     onGoalConverted,
+<<<<<<< HEAD
     nestedSponsorAds = false,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   },
   ref,
 ) {
   const [isEditing, setIsEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+<<<<<<< HEAD
   const [evaluatorOpen, setEvaluatorOpen] = useState(false);
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const isAuthor = Boolean(currentUserId && currentUserId === post.user_id);
   const avatar =
@@ -124,6 +139,7 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
   );
   const hasAttachedProducts = attachedProducts.length > 0;
 
+<<<<<<< HEAD
   const ideaEvaluation = useMemo(
     () =>
       evaluateHopeIdea({
@@ -134,6 +150,8 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
     [post.content, post.id, attachedProducts],
   );
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const handleSave = async (input: {
     content: string;
     attachments: HopePostAttachment[];
@@ -262,13 +280,18 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
               <HopePostMediaRow attachments={post.attachments} imageUrls={post.image_urls} />
             </div>
             {hasAttachedProducts && (
+<<<<<<< HEAD
               <HopeAttachedProductsWidget products={attachedProducts} hopePostId={post.id} />
+=======
+              <HopeAttachedProductsWidget products={attachedProducts} />
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
             )}
           </div>
         )}
 
         {!isEditing && (
           <div
+<<<<<<< HEAD
             className="mt-5 flex w-full flex-wrap items-center gap-2 gap-y-2"
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
@@ -298,6 +321,26 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
               hasAttachedProducts={hasAttachedProducts}
               onClick={() => setEvaluatorOpen(true)}
               className={cn(hasAttachedProducts && "sm:ml-auto")}
+=======
+            className="mt-5 flex flex-wrap items-center gap-1"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <Button variant="ghost" size="sm" className="text-muted-foreground">
+              <Heart className="mr-1.5 h-3.5 w-3.5" /> {post.likes_count}
+            </Button>
+            <Button variant="ghost" size="sm" className="text-muted-foreground">
+              <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
+              {replyCount > 0 ? `${replyCount} replies` : "Reply"}
+            </Button>
+            <GoalTrackButton
+              post={post}
+              currentUserId={currentUserId}
+              attachedProductNames={attachedProducts.map((product) => product.title)}
+              initialIsTracked={Boolean(goalForPost ?? initialGoalTracked)}
+              skipGoalLookup={skipGoalLookup}
+              {...(onGoalConverted ? { onConverted: onGoalConverted } : {})}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
             />
           </div>
         )}
@@ -310,6 +353,7 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
           onCommentRemoved={onCommentRemoved}
           onLayoutChange={onThreadLayoutChange}
         />
+<<<<<<< HEAD
 
         {nestedSponsorAds ? (
           <HopeSponsorAdFrame
@@ -327,6 +371,10 @@ export const HopePostCard = forwardRef<HTMLElement, HopePostCardProps>(function 
         attachedProducts={attachedProducts}
       />
 
+=======
+      </article>
+
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

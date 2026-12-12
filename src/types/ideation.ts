@@ -32,7 +32,11 @@ export interface IdeationMessage {
   skipApiCards?: boolean;
 }
 
+<<<<<<< HEAD
 export type IdeationGenerationSource = "v0" | "gemini" | "local_scaffold";
+=======
+export type IdeationGenerationSource = "gemini" | "local_scaffold";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 export interface IdeationAgentResponse {
   assistantReply: string;
@@ -40,6 +44,7 @@ export interface IdeationAgentResponse {
   recommendedApiIds: string[];
   generationSource?: IdeationGenerationSource;
   generationWarning?: string;
+<<<<<<< HEAD
   /** v0 Platform chat id — pass back on iterative modifications */
   v0ChatId?: string;
   /** Same-origin proxy path for v0 live preview iframe */
@@ -66,6 +71,8 @@ export interface V0PlatformStatus {
   v0Configured: boolean;
   vercelTokenConfigured: boolean;
   message: string;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 export type IdeationChatMode = "chat" | "wire_keys";
@@ -80,7 +87,10 @@ export interface IdeationChatRequest {
   originalPrompt?: string;
   isApiConnected?: boolean;
   connectedApiIds?: string[];
+<<<<<<< HEAD
   v0ChatId?: string;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 export type IdeationPrototypeStatus = "draft" | "published";

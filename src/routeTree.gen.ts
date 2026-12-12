@@ -21,6 +21,7 @@ import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as ShopHistoryRouteImport } from './routes/shop.history'
+<<<<<<< HEAD
 import { Route as ApiV0GenerateRouteImport } from './routes/api/v0/generate'
 import { Route as ApiV0ModifyRouteImport } from './routes/api/v0/modify'
 import { Route as ApiV0StatusRouteImport } from './routes/api/v0/status'
@@ -28,6 +29,11 @@ import { Route as ShopTrackOrderIdRouteImport } from './routes/shop.track.$order
 import { Route as ApiAuthAlpacaCallbackRouteImport } from './routes/api.auth.alpaca.callback'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api.auth.google.callback'
 import { Route as ApiV0PreviewSplatRouteImport } from './routes/api/v0/preview/$'
+=======
+import { Route as ShopTrackOrderIdRouteImport } from './routes/shop.track.$orderId'
+import { Route as ApiAuthAlpacaCallbackRouteImport } from './routes/api.auth.alpaca.callback'
+import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api.auth.google.callback'
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -89,6 +95,7 @@ const ShopHistoryRoute = ShopHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => ShopRoute,
 } as any)
+<<<<<<< HEAD
 const ApiV0GenerateRoute = ApiV0GenerateRouteImport.update({
   id: '/api/v0/generate',
   path: '/api/v0/generate',
@@ -104,6 +111,8 @@ const ApiV0StatusRoute = ApiV0StatusRouteImport.update({
   path: '/api/v0/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 const ShopTrackOrderIdRoute = ShopTrackOrderIdRouteImport.update({
   id: '/track/$orderId',
   path: '/track/$orderId',
@@ -119,11 +128,14 @@ const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
   path: '/api/auth/google/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+<<<<<<< HEAD
 const ApiV0PreviewSplatRoute = ApiV0PreviewSplatRouteImport.update({
   id: '/api/v0/preview/$',
   path: '/api/v0/preview/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -138,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/shop/history': typeof ShopHistoryRoute
+<<<<<<< HEAD
   '/api/v0/generate': typeof ApiV0GenerateRoute
   '/api/v0/modify': typeof ApiV0ModifyRoute
   '/api/v0/status': typeof ApiV0StatusRoute
@@ -145,6 +158,11 @@ export interface FileRoutesByFullPath {
   '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/v0/preview/$': typeof ApiV0PreviewSplatRoute
+=======
+  '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
+  '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
+  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -159,6 +177,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/shop/history': typeof ShopHistoryRoute
+<<<<<<< HEAD
   '/api/v0/generate': typeof ApiV0GenerateRoute
   '/api/v0/modify': typeof ApiV0ModifyRoute
   '/api/v0/status': typeof ApiV0StatusRoute
@@ -166,6 +185,11 @@ export interface FileRoutesByTo {
   '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/v0/preview/$': typeof ApiV0PreviewSplatRoute
+=======
+  '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
+  '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
+  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -181,6 +205,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/shop/history': typeof ShopHistoryRoute
+<<<<<<< HEAD
   '/api/v0/generate': typeof ApiV0GenerateRoute
   '/api/v0/modify': typeof ApiV0ModifyRoute
   '/api/v0/status': typeof ApiV0StatusRoute
@@ -188,6 +213,11 @@ export interface FileRoutesById {
   '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/v0/preview/$': typeof ApiV0PreviewSplatRoute
+=======
+  '/shop/track/$orderId': typeof ShopTrackOrderIdRoute
+  '/api/auth/alpaca/callback': typeof ApiAuthAlpacaCallbackRoute
+  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -204,6 +234,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/profile/$userId'
     | '/shop/history'
+<<<<<<< HEAD
     | '/api/v0/generate'
     | '/api/v0/modify'
     | '/api/v0/status'
@@ -211,6 +242,11 @@ export interface FileRouteTypes {
     | '/api/auth/alpaca/callback'
     | '/api/auth/google/callback'
     | '/api/v0/preview/$'
+=======
+    | '/shop/track/$orderId'
+    | '/api/auth/alpaca/callback'
+    | '/api/auth/google/callback'
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -225,6 +261,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/profile/$userId'
     | '/shop/history'
+<<<<<<< HEAD
     | '/api/v0/generate'
     | '/api/v0/modify'
     | '/api/v0/status'
@@ -232,6 +269,11 @@ export interface FileRouteTypes {
     | '/api/auth/alpaca/callback'
     | '/api/auth/google/callback'
     | '/api/v0/preview/$'
+=======
+    | '/shop/track/$orderId'
+    | '/api/auth/alpaca/callback'
+    | '/api/auth/google/callback'
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   id:
     | '__root__'
     | '/'
@@ -246,6 +288,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/profile/$userId'
     | '/shop/history'
+<<<<<<< HEAD
     | '/api/v0/generate'
     | '/api/v0/modify'
     | '/api/v0/status'
@@ -253,6 +296,11 @@ export interface FileRouteTypes {
     | '/api/auth/alpaca/callback'
     | '/api/auth/google/callback'
     | '/api/v0/preview/$'
+=======
+    | '/shop/track/$orderId'
+    | '/api/auth/alpaca/callback'
+    | '/api/auth/google/callback'
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -267,12 +315,17 @@ export interface RootRouteChildren {
   WalletRoute: typeof WalletRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
+<<<<<<< HEAD
   ApiV0GenerateRoute: typeof ApiV0GenerateRoute
   ApiV0ModifyRoute: typeof ApiV0ModifyRoute
   ApiV0StatusRoute: typeof ApiV0StatusRoute
   ApiAuthAlpacaCallbackRoute: typeof ApiAuthAlpacaCallbackRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiV0PreviewSplatRoute: typeof ApiV0PreviewSplatRoute
+=======
+  ApiAuthAlpacaCallbackRoute: typeof ApiAuthAlpacaCallbackRoute
+  ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 declare module '@tanstack/react-router' {
@@ -361,6 +414,7 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopHistoryRouteImport
       parentRoute: typeof ShopRoute
     }
+<<<<<<< HEAD
     '/api/v0/generate': {
       id: '/api/v0/generate'
       path: '/api/v0/generate'
@@ -382,6 +436,8 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV0StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     '/shop/track/$orderId': {
       id: '/shop/track/$orderId'
       path: '/track/$orderId'
@@ -403,6 +459,7 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthGoogleCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+<<<<<<< HEAD
     '/api/v0/preview/$': {
       id: '/api/v0/preview/$'
       path: '/api/v0/preview/$'
@@ -410,6 +467,8 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV0PreviewSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   }
 }
 
@@ -437,12 +496,17 @@ const rootRouteChildren: RootRouteChildren = {
   WalletRoute: WalletRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
+<<<<<<< HEAD
   ApiV0GenerateRoute: ApiV0GenerateRoute,
   ApiV0ModifyRoute: ApiV0ModifyRoute,
   ApiV0StatusRoute: ApiV0StatusRoute,
   ApiAuthAlpacaCallbackRoute: ApiAuthAlpacaCallbackRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiV0PreviewSplatRoute: ApiV0PreviewSplatRoute,
+=======
+  ApiAuthAlpacaCallbackRoute: ApiAuthAlpacaCallbackRoute,
+  ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

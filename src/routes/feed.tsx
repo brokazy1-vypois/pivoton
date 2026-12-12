@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+=======
+import { createFileRoute, Link } from "@tanstack/react-router";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -42,12 +46,16 @@ import { formatGoalsCompletedLabel, formatHopesLoggedLabel } from "@/lib/goal-st
 import type { Goal, GoalWithDetails } from "@/types/hope-goal";
 import type { HopeComment, HopePost, HopePostAttachment, HopeUserProfile } from "@/types/hope-post";
 
+<<<<<<< HEAD
 type FeedSearch = {
   tab?: FeedViewTab | "contact-search" | "ideas";
   /** Restored when returning from shop product modal */
   scrollY?: string;
   hopePostId?: string;
 };
+=======
+type FeedSearch = { tab?: FeedViewTab | "contact-search" | "ideas" };
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 export const Route = createFileRoute("/feed")({
   validateSearch: (search: Record<string, unknown>): FeedSearch => ({
@@ -57,8 +65,11 @@ export const Route = createFileRoute("/feed")({
         : search.tab === "contact-search"
           ? "contact-search"
           : "feed",
+<<<<<<< HEAD
     scrollY: typeof search.scrollY === "string" ? search.scrollY : undefined,
     hopePostId: typeof search.hopePostId === "string" ? search.hopePostId : undefined,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   }),
   head: () => ({
     meta: [
@@ -103,12 +114,16 @@ function TabLoadingFallback() {
 }
 
 function Feed() {
+<<<<<<< HEAD
   const navigate = useNavigate();
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const { user, openAuthModal } = useAuth();
   const queryClient = useQueryClient();
   const [commentsByPost, setCommentsByPost] = useState<Record<string, HopeComment[]>>({});
   const [isPosting, setIsPosting] = useState(false);
   const [layoutKey, setLayoutKey] = useState(0);
+<<<<<<< HEAD
   const { tab: activeView = "feed", scrollY, hopePostId } = Route.useSearch();
   const [goalsReady, setGoalsReady] = useState(false);
 
@@ -133,6 +148,11 @@ function Feed() {
     });
   }, [activeView, hopePostId, navigate, scrollY]);
 
+=======
+  const { tab: activeView = "feed" } = Route.useSearch();
+  const [goalsReady, setGoalsReady] = useState(false);
+
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const postsQuery = useQuery({
     queryKey: hopeQueryKeys.posts,
     queryFn: fetchHopePosts,
@@ -430,7 +450,10 @@ function Feed() {
                           initialGoalTracked={goalsByPostId.get(post.id) ?? false}
                           skipGoalLookup={Boolean(user?.id && goalsReady)}
                           onGoalConverted={handleGoalConverted}
+<<<<<<< HEAD
                           nestedSponsorAds
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
                         />
                       )}
                     />

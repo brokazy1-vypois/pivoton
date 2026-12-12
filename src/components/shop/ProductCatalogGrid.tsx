@@ -1,6 +1,9 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { CreditCard, Loader2, Store } from "lucide-react";
+<<<<<<< HEAD
 import { WishlistToggleButton } from "@/components/shop/WishlistToggleButton";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pivoton-erp";
@@ -42,7 +45,11 @@ const ProductCard = memo(function ProductCard({
           onViewProduct(item);
         }
       }}
+<<<<<<< HEAD
       className="panel flex h-full cursor-pointer flex-col overflow-hidden transition-shadow [content-visibility:auto] [contain-intrinsic-size:320px] hover:ring-1 hover:ring-primary/25"
+=======
+      className="panel cursor-pointer overflow-hidden transition-shadow [content-visibility:auto] [contain-intrinsic-size:320px] hover:ring-1 hover:ring-primary/25"
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     >
       <div className="relative flex h-40 items-center justify-center overflow-hidden bg-surface-2">
         {showImage ? (
@@ -63,6 +70,7 @@ const ProductCard = memo(function ProductCard({
         <Badge className="absolute top-3 left-3 bg-gold text-gold-foreground hover:bg-gold">
           {item.category}
         </Badge>
+<<<<<<< HEAD
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           {!inStock ? (
             <Badge variant="secondary" className="bg-bear/20 text-bear">
@@ -74,6 +82,16 @@ const ProductCard = memo(function ProductCard({
       </div>
       <div className="flex flex-1 flex-col p-6">
         <h2 className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug">{item.title}</h2>
+=======
+        {!inStock && (
+          <Badge variant="secondary" className="absolute top-3 right-3 bg-bear/20 text-bear">
+            Out of stock
+          </Badge>
+        )}
+      </div>
+      <div className="p-6">
+        <h2 className="line-clamp-2 text-sm font-medium">{item.title}</h2>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         <p className="mt-1 text-[11px] text-muted-foreground">
           {inStock ? `${item.warehouse_stock} in warehouse` : "Unavailable in warehouse"}
         </p>
@@ -81,6 +99,7 @@ const ProductCard = memo(function ProductCard({
           <span className="font-display text-lg font-semibold">{formatUsd(item.unit_price)}</span>
           <span className="text-xs text-primary">{item.cashback_percent}% back</span>
         </div>
+<<<<<<< HEAD
         <div className="mt-auto w-full pt-5">
           <Button
             className="w-full"
@@ -96,6 +115,21 @@ const ProductCard = memo(function ProductCard({
             {inStock ? "Pay with Pivoton" : "Out of stock"}
           </Button>
         </div>
+=======
+        <Button
+          className="mt-5 w-full"
+          variant={inStock ? "secondary" : "outline"}
+          size="sm"
+          disabled={!inStock}
+          onClick={(event) => {
+            event.stopPropagation();
+            onCheckout(item);
+          }}
+        >
+          <CreditCard className="mr-1.5 h-3.5 w-3.5" />
+          {inStock ? "Pay with Pivoton" : "Out of stock"}
+        </Button>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       </div>
     </div>
   );

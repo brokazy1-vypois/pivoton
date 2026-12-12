@@ -1,7 +1,11 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+<<<<<<< HEAD
 import { Bot, Heart, History, Nfc } from "lucide-react";
+=======
+import { History, Nfc } from "lucide-react";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,9 +14,12 @@ import { OrderHistoryPanel } from "@/components/shop/OrderHistoryPanel";
 import { OrderTrackingModal } from "@/components/shop/OrderTrackingModal";
 import { ProductCatalogGrid } from "@/components/shop/ProductCatalogGrid";
 import { ProductDetailModal } from "@/components/shop/ProductDetailModal";
+<<<<<<< HEAD
 import { WishlistPanel } from "@/components/shop/WishlistPanel";
 import { AutoShopPanel } from "@/components/shop/AutoShopPanel";
 import { ShopWishlistProvider } from "@/context/ShopWishlistContext";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { ShoppingWeatherVideoBackground } from "@/components/shop/weather-video";
 import {
   decrementInventoryItem,
@@ -33,16 +40,23 @@ import type {
   ShopOrder,
 } from "@/types/erp";
 
+<<<<<<< HEAD
 type ShopTab = "shopping" | "wishlist" | "order-history" | "pos" | "auto-shop";
+=======
+type ShopTab = "shopping" | "order-history" | "pos";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 type ShopSearch = {
   tab: ShopTab;
   sku?: string;
+<<<<<<< HEAD
   action?: string;
   target_budget?: string;
   hope_post_id?: string;
   returnTo?: "feed";
   scrollY?: string;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 };
 
 export const Route = createFileRoute("/shop")({
@@ -61,6 +75,7 @@ export const Route = createFileRoute("/shop")({
   validateSearch: (search: Record<string, unknown>): ShopSearch => {
     const tab = search.tab;
     const sku = typeof search.sku === "string" ? search.sku : undefined;
+<<<<<<< HEAD
     const action = typeof search.action === "string" ? search.action : undefined;
     const target_budget =
       typeof search.target_budget === "string" ? search.target_budget : undefined;
@@ -78,6 +93,14 @@ export const Route = createFileRoute("/shop")({
     if (tab === "pos") return { tab: "pos", ...extras };
     if (tab === "auto-shop") return { tab: "auto-shop", ...extras };
     return { tab: "shopping", ...extras };
+=======
+
+    if (tab === "order-history" || tab === "history") {
+      return { tab: "order-history", sku };
+    }
+    if (tab === "pos") return { tab: "pos", sku };
+    return { tab: "shopping", sku };
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   },
   head: () => ({
     meta: [
@@ -103,7 +126,11 @@ function Shop() {
   const queryClient = useQueryClient();
   const { user, openAuthModal } = useAuth();
   const { balance, refreshBalance } = useUserBalance();
+<<<<<<< HEAD
   const { tab, sku, action, target_budget, hope_post_id, returnTo, scrollY } = Route.useSearch();
+=======
+  const { tab, sku } = Route.useSearch();
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const [activeTab, setActiveTab] = useState<ShopTab>(tab);
   const [checkoutProduct, setCheckoutProduct] = useState<ErpInventoryItem | null>(null);
   const [detailProduct, setDetailProduct] = useState<ErpInventoryItem | null>(null);
@@ -117,6 +144,7 @@ function Shop() {
   const inventoryQuery = useQuery({
     queryKey: ["erp-inventory"],
     queryFn: fetchErpInventory,
+<<<<<<< HEAD
     enabled:
       activeTab === "shopping" || activeTab === "wishlist" || activeTab === "auto-shop",
     staleTime: 30_000,
@@ -124,11 +152,20 @@ function Shop() {
       activeTab === "shopping" || activeTab === "wishlist" || activeTab === "auto-shop"
         ? 60_000
         : false,
+=======
+    enabled: activeTab === "shopping",
+    staleTime: 30_000,
+    refetchInterval: activeTab === "shopping" ? 60_000 : false,
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     retry: false,
   });
 
   useEffect(() => {
+<<<<<<< HEAD
     if (!sku || (activeTab !== "shopping" && activeTab !== "wishlist")) return;
+=======
+    if (!sku || activeTab !== "shopping") return;
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     if (openedSkuRef.current === sku) return;
 
     const items = inventoryQuery.data?.items ?? [];
@@ -271,7 +308,11 @@ function Shop() {
   );
 
   return (
+<<<<<<< HEAD
     <ShopWishlistProvider>
+=======
+    <>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       <ShoppingWeatherVideoBackground enabled={activeTab === "shopping"} />
 
       <div className="relative z-10 mx-auto max-w-7xl px-5 py-16">
@@ -286,6 +327,7 @@ function Shop() {
           onValueChange={(value) => {
             const nextTab = value as ShopTab;
             setActiveTab(nextTab);
+<<<<<<< HEAD
             navigate({
               to: "/shop",
               search: {
@@ -294,24 +336,33 @@ function Shop() {
               },
               replace: true,
             });
+=======
+            navigate({ to: "/shop", search: { tab: nextTab }, replace: true });
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
           }}
           className="mt-12"
         >
           <TabsList className="flex h-auto flex-wrap gap-1">
             <TabsTrigger value="shopping">Shopping</TabsTrigger>
+<<<<<<< HEAD
             <TabsTrigger value="wishlist" className="gap-1.5">
               <Heart className="h-3.5 w-3.5" />
               Wishlist
             </TabsTrigger>
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
             <TabsTrigger value="order-history" className="gap-1.5">
               <History className="h-3.5 w-3.5" />
               Order history
             </TabsTrigger>
             <TabsTrigger value="pos">POS & NFC</TabsTrigger>
+<<<<<<< HEAD
             <TabsTrigger value="auto-shop" className="gap-1.5">
               <Bot className="h-3.5 w-3.5" />
               Auto Shop
             </TabsTrigger>
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
           </TabsList>
 
           <TabsContent value="shopping">
@@ -323,6 +374,7 @@ function Shop() {
             />
           </TabsContent>
 
+<<<<<<< HEAD
           <TabsContent value="wishlist">
             <WishlistPanel
               catalog={inventoryQuery.data?.items ?? []}
@@ -332,6 +384,8 @@ function Shop() {
             />
           </TabsContent>
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
           <TabsContent value="order-history">
             <div className="mt-4 flex items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
@@ -348,6 +402,7 @@ function Shop() {
             />
           </TabsContent>
 
+<<<<<<< HEAD
           <TabsContent value="auto-shop">
             <AutoShopPanel
               catalog={inventoryQuery.data?.items ?? []}
@@ -374,6 +429,8 @@ function Shop() {
             />
           </TabsContent>
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
           <TabsContent value="pos" className="mt-8">
             <div className="panel max-w-3xl p-8">
               <Nfc className="h-6 w-6 text-primary" />
@@ -401,6 +458,7 @@ function Shop() {
           onOpenChange={(open) => {
             if (!open) {
               setDetailProduct(null);
+<<<<<<< HEAD
               openedSkuRef.current = null;
 
               if (returnTo === "feed") {
@@ -416,6 +474,8 @@ function Shop() {
                 return;
               }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               if (sku) {
                 void navigate({ to: "/shop", search: { tab: "shopping" }, replace: true });
               }
@@ -438,6 +498,10 @@ function Shop() {
           onOpenChange={(open) => !open && setTrackingOrder(null)}
         />
       </div>
+<<<<<<< HEAD
     </ShopWishlistProvider>
+=======
+    </>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   );
 }

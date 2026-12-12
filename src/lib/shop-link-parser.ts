@@ -29,6 +29,7 @@ export function buildShopProductUrl(sku: string, origin = ""): string {
   return `${base}/shop?tab=shopping&sku=${encodeURIComponent(sku)}`;
 }
 
+<<<<<<< HEAD
 export function normalizeShopProductSku(raw: string | null | undefined): string | null {
   const sku = raw?.trim();
   return sku ? sku : null;
@@ -68,6 +69,8 @@ export function shopProductSearchFromHopeFeed(
   };
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 export function extractMarketplaceLink(content: string): string | null {
   const links = extractMarketplaceLinks(content);
   return links[0] ?? null;

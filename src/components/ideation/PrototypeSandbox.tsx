@@ -8,8 +8,11 @@ interface PrototypeSandboxProps {
   html?: string;
   codeBundle?: IdeationCodeBundle | null;
   envVars?: Record<string, string>;
+<<<<<<< HEAD
   /** Same-origin v0 preview proxy (preferred when v0 generates Next/React apps) */
   previewSrc?: string | null;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   title?: string;
   className?: string;
   emptyMessage?: string;
@@ -19,7 +22,10 @@ export function PrototypeSandbox({
   html = "",
   codeBundle = null,
   envVars = {},
+<<<<<<< HEAD
   previewSrc = null,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   title = "Prototype preview",
   className,
   emptyMessage = "No runnable preview yet.",
@@ -27,13 +33,22 @@ export function PrototypeSandbox({
   const [frameKey, setFrameKey] = useState(0);
 
   const srcDoc = useMemo(
+<<<<<<< HEAD
     () => (previewSrc ? "" : buildRunnableSrcDoc(html, envVars, codeBundle)),
     [codeBundle, envVars, html, previewSrc],
+=======
+    () => buildRunnableSrcDoc(html, envVars, codeBundle),
+    [codeBundle, envVars, html],
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   );
 
   const refresh = () => setFrameKey((k) => k + 1);
 
+<<<<<<< HEAD
   if (!previewSrc && !srcDoc) {
+=======
+  if (!srcDoc) {
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     return (
       <div
         className={cn(
@@ -52,11 +67,19 @@ export function PrototypeSandbox({
   return (
     <div className={cn("relative h-full w-full", className)}>
       <iframe
+<<<<<<< HEAD
         key={previewSrc ? `${frameKey}-${previewSrc}` : `${frameKey}-${srcDoc.length}`}
         id="prototype-sandbox-frame"
         title={title}
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
         {...(previewSrc ? { src: previewSrc } : { srcDoc })}
+=======
+        key={`${frameKey}-${srcDoc.length}`}
+        id="prototype-sandbox-frame"
+        title={title}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        srcDoc={srcDoc}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         className="absolute inset-0 h-full w-full border-0 bg-slate-950"
         onLoad={() => {
           /* force visibility after load */

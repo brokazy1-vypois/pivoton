@@ -1,10 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+<<<<<<< HEAD
 import { DAILY_CONFIG_ERROR } from "@/lib/daily-config";
 import {
   getDailyApiKey,
   getDailyPersistentRoomUrl,
   isDailyRoomCreationConfigured,
 } from "@/lib/server-env";
+=======
+import { getServerEnv } from "@/lib/server-env";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 const DAILY_API_BASE = "https://api.daily.co/v1";
 
@@ -33,6 +37,7 @@ function slugifyRoomName(name: string): string {
     .slice(0, 36)}-${Date.now().toString(36)}`;
 }
 
+<<<<<<< HEAD
 export const probeDailyRoomConfigServer = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ configured: boolean }> => ({
     configured: isDailyRoomCreationConfigured(),
@@ -42,11 +47,24 @@ export const probeDailyRoomConfigServer = createServerFn({ method: "GET" }).hand
 export const createPeerCallRoomServer = createServerFn({ method: "POST" }).handler(
   async (ctx): Promise<{ url: string }> => {
     const persistent = getDailyPersistentRoomUrl();
+=======
+function getDailyApiKey(): string {
+  return getServerEnv("DAILY_API_KEY", "VITE_DAILY_API_KEY", "NEXT_PUBLIC_DAILY_API_KEY");
+}
+
+export const createPeerCallRoomServer = createServerFn({ method: "POST" }).handler(
+  async (ctx): Promise<{ url: string }> => {
+    const persistent = getServerEnv("VITE_DAILY_ROOM_URL", "NEXT_PUBLIC_DAILY_ROOM_URL");
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     if (persistent) return { url: persistent };
 
     const apiKey = getDailyApiKey();
     if (!apiKey) {
+<<<<<<< HEAD
       throw new Error(DAILY_CONFIG_ERROR);
+=======
+      throw new Error("Daily.co API key is not configured on the server.");
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     }
 
     const { displayName, videoEnabled } = extractPayload(ctx);

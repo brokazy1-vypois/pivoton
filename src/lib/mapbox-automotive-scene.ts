@@ -67,6 +67,7 @@ export function standardMapLegendLabel(lightPreset: MapboxLightPreset): string {
   return `${formatLightPresetLabel(lightPreset)} · Mapbox Standard · Blue = members · Green = you · Teal = hopes · 3D = Avaturn avatar`;
 }
 
+<<<<<<< HEAD
 function isRenderableAvatarUrl(url: string | null | undefined): url is string {
   if (!url?.trim()) return false;
   const trimmed = url.trim();
@@ -116,6 +117,10 @@ function appendInitialsChip(
 export function createMapMarkerElement(options: {
   initials: string;
   avatarImageUrl?: string | null;
+=======
+export function createMapMarkerElement(options: {
+  initials: string;
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   title: string;
   ariaLabel: string;
   variant: "self" | "member" | "hope";
@@ -135,6 +140,7 @@ export function createMapMarkerElement(options: {
     "absolute -bottom-1 h-2 w-6 rounded-full bg-black/50 blur-[2px] transition-transform group-hover:scale-110";
   glow.setAttribute("aria-hidden", "true");
 
+<<<<<<< HEAD
   const avatarUrl = isRenderableAvatarUrl(options.avatarImageUrl) ? options.avatarImageUrl : null;
 
   if (avatarUrl) {
@@ -169,6 +175,24 @@ export function createMapMarkerElement(options: {
       variant: options.variant,
     });
   }
+=======
+  const chip = document.createElement("span");
+  const variantClass =
+    options.variant === "self"
+      ? "h-10 w-10 border-2 border-emerald-200 bg-emerald-500 text-[10px] shadow-[0_0_18px_rgba(16,185,129,0.55)]"
+      : options.variant === "member"
+        ? "h-9 w-9 border-2 border-sky-200 bg-sky-600 text-[10px] shadow-[0_0_16px_rgba(56,189,248,0.45)]"
+        : "h-8 w-8 border-2 border-white/90 bg-primary text-[9px] shadow-[0_0_14px_rgba(16,185,129,0.4)]";
+
+  chip.className = [
+    "relative z-10 grid place-items-center rounded-full font-bold text-white",
+    "transition-transform group-hover:scale-110",
+    variantClass,
+  ].join(" ");
+  chip.textContent = options.initials;
+
+  button.append(glow, chip);
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   if (options.onClick) {
     button.addEventListener("click", (event) => {

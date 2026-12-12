@@ -245,7 +245,11 @@ export function ProfileAvatarEditModal({
                 avatarImageUrl={displayedMedia?.avatarImageUrl}
                 avatarMediaType={displayedMedia?.avatarMediaType}
                 avatarCrop={displayedMedia?.avatarCrop}
+<<<<<<< HEAD
                 className="size-20 text-xl"
+=======
+                className="h-20 w-20 text-xl"
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               />
               <span className="absolute inset-0 grid place-items-center rounded-full bg-black/0 transition group-hover:bg-black/35">
                 <ImagePlus className="h-6 w-6 text-white opacity-0 transition group-hover:opacity-100" />

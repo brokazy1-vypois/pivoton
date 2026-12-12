@@ -48,6 +48,7 @@ function fromVite(name: string): string {
       return import.meta.env.NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
     case "GOOGLE_OAUTH_REDIRECT_URI":
       return import.meta.env.GOOGLE_OAUTH_REDIRECT_URI?.trim() ?? "";
+<<<<<<< HEAD
     case "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN":
       return import.meta.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? "";
     case "VITE_MAPBOX_ACCESS_TOKEN":
@@ -66,11 +67,14 @@ function fromVite(name: string): string {
       return import.meta.env.VITE_DAILY_ROOM_URL?.trim() ?? "";
     case "NEXT_PUBLIC_DAILY_ROOM_URL":
       return import.meta.env.NEXT_PUBLIC_DAILY_ROOM_URL?.trim() ?? "";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     default:
       return "";
   }
 }
 
+<<<<<<< HEAD
 export function getDailyApiKey(): string {
   return getServerEnv(
     "DAILY_API_KEY",
@@ -87,6 +91,8 @@ export function isDailyRoomCreationConfigured(): boolean {
   return Boolean(getDailyPersistentRoomUrl() || getDailyApiKey());
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 export function getServerEnv(key: string, ...fallbackKeys: string[]): string {
   for (const name of [key, ...fallbackKeys]) {
     const fromProc = fromProcess(name);
@@ -169,6 +175,7 @@ export function getGoogleOAuthRedirectUri(): string {
 export function isGoogleCalendarOAuthConfigured(): boolean {
   return Boolean(getGoogleOAuthClientId() && getGoogleOAuthClientSecret());
 }
+<<<<<<< HEAD
 
 export function getV0ApiKey(): string {
   return getServerEnv("V0_API_KEY");
@@ -181,3 +188,5 @@ export function getVercelApiToken(): string {
 export function isV0PlatformConfigured(): boolean {
   return Boolean(getV0ApiKey());
 }
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2

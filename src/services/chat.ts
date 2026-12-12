@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import {
   classifyAttachmentKind,
   serializeChatMessageContent,
@@ -20,6 +21,13 @@ const LOCAL_CONVERSATIONS_KEY = "pivoton-chat-conversations";
 const LOCAL_MESSAGES_KEY = "pivoton-chat-messages";
 const MAX_CACHED_CHAT_MESSAGES = 100;
 const MIN_CACHED_CHAT_MESSAGES = 25;
+=======
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import type { ChatConversation, ChatMessage, ChatPeer } from "@/types/chat";
+
+const LOCAL_CONVERSATIONS_KEY = "pivoton-chat-conversations";
+const LOCAL_MESSAGES_KEY = "pivoton-chat-messages";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
 function directKey(userA: string, userB: string): string {
   return [userA, userB].sort().join("::");
@@ -35,6 +43,7 @@ function readLocalConversations(): ChatConversation[] {
   }
 }
 
+<<<<<<< HEAD
 function isStorageQuotaError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const name = (error as { name?: string }).name ?? "";
@@ -51,6 +60,11 @@ function writeLocalConversations(conversations: ChatConversation[]) {
       console.warn("Failed to cache chat conversations.", error);
     }
   }
+=======
+function writeLocalConversations(conversations: ChatConversation[]) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(LOCAL_CONVERSATIONS_KEY, JSON.stringify(conversations));
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 function readLocalMessages(): ChatMessage[] {
@@ -63,6 +77,7 @@ function readLocalMessages(): ChatMessage[] {
   }
 }
 
+<<<<<<< HEAD
 function slimMessageForLocalCache(message: ChatMessage): ChatMessage {
   return {
     ...message,
@@ -106,19 +121,28 @@ function writeLocalMessages(messages: ChatMessage[]) {
       }
     }
   }
+=======
+function writeLocalMessages(messages: ChatMessage[]) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(LOCAL_MESSAGES_KEY, JSON.stringify(messages));
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 function mapConversationRow(row: Record<string, unknown>): ChatConversation {
   return {
     id: String(row.id),
     direct_key: row.direct_key ? String(row.direct_key) : null,
+<<<<<<< HEAD
     kind: row.kind === "group" ? "group" : "direct",
     title: row.title ? String(row.title) : null,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     created_at: String(row.created_at),
     updated_at: String(row.updated_at ?? row.created_at),
   };
 }
 
+<<<<<<< HEAD
 export function getConversationDisplayTitle(
   conversation: ChatConversation,
   currentUserId: string,
@@ -245,6 +269,8 @@ export async function uploadChatAttachment(
   }
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 function mapMessageRow(row: Record<string, unknown>): ChatMessage {
   return {
     id: String(row.id),
@@ -275,8 +301,11 @@ function createLocalConversation(
   const conversation: ChatConversation = {
     id: createLocalId(),
     direct_key: key,
+<<<<<<< HEAD
     kind: "direct",
     title: null,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     created_at: now,
     updated_at: now,
     participants: [
@@ -415,6 +444,7 @@ export async function sendChatMessage(input: {
   conversationId: string;
   sender: ChatPeer;
   content: string;
+<<<<<<< HEAD
   payload?: ChatMessagePayload;
 }): Promise<ChatMessage> {
   const payload: ChatMessagePayload = input.payload ?? {
@@ -423,6 +453,11 @@ export async function sendChatMessage(input: {
   };
   const serialized = serializeChatMessageContent(payload);
   if (!serialized.trim()) throw new Error("Message cannot be empty.");
+=======
+}): Promise<ChatMessage> {
+  const trimmed = input.content.trim();
+  if (!trimmed) throw new Error("Message cannot be empty.");
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const supabase = getSupabase();
   const now = new Date().toISOString();
@@ -434,7 +469,11 @@ export async function sendChatMessage(input: {
         conversation_id: input.conversationId,
         sender_id: input.sender.userId,
         sender_name: input.sender.fullName,
+<<<<<<< HEAD
         content: serialized,
+=======
+        content: trimmed,
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       })
       .select("id, conversation_id, sender_id, sender_name, content, created_at")
       .single();
@@ -454,6 +493,7 @@ export async function sendChatMessage(input: {
     conversation_id: input.conversationId,
     sender_id: input.sender.userId,
     sender_name: input.sender.fullName,
+<<<<<<< HEAD
     content: serialized,
     created_at: now,
   };
@@ -463,6 +503,13 @@ export async function sendChatMessage(input: {
   } catch {
     // writeLocalMessages is non-throwing; guard legacy callers.
   }
+=======
+    content: trimmed,
+    created_at: now,
+  };
+
+  writeLocalMessages([...readLocalMessages(), message]);
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const conversations = readLocalConversations().map((c) =>
     c.id === input.conversationId ? { ...c, updated_at: now } : c,
@@ -496,6 +543,7 @@ export async function markConversationRead(conversationId: string, userId: strin
   writeLocalConversations(conversations);
 }
 
+<<<<<<< HEAD
 /** Conversations the user participates in (for global assistant alerts). */
 export function readLocalConversationsForAlerts(userId: string): ChatConversation[] {
   return readLocalConversations().filter((conversation) =>
@@ -503,6 +551,8 @@ export function readLocalConversationsForAlerts(userId: string): ChatConversatio
   );
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 export function countUnreadMessages(conversationId: string, userId: string): number {
   const conversation = readLocalConversations().find((c) => c.id === conversationId);
   const lastRead =

@@ -1217,6 +1217,7 @@ async function updateMilestoneFields(
   return hydrateMilestoneProofs([updated])[0] ?? updated;
 }
 
+<<<<<<< HEAD
 const ROADMAP_FALLBACK_STEPS: { title: string; criteria: string }[] = [
   {
     title: "Define your success criteria",
@@ -1292,10 +1293,13 @@ export async function ensureGoalMilestoneRoadmap(goal: GoalWithDetails): Promise
   return { ...goal, milestones: draft, guidance };
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 export async function verifyStepProof(input: {
   milestone: GoalMilestone;
   proofFile: File;
 }): Promise<{ milestone: GoalMilestone; result: VerifyStepProofResult }> {
+<<<<<<< HEAD
   const mime = input.proofFile.type || "application/octet-stream";
   const isVisionProof = mime.startsWith("image/") || mime === "application/pdf";
 
@@ -1317,6 +1321,17 @@ export async function verifyStepProof(input: {
       confidence: 0.72,
     };
   }
+=======
+  const base64 = await fileToBase64(input.proofFile);
+  const result = await verifyGoalStepProofServer({
+    data: {
+      stepTitle: input.milestone.title,
+      criteria: input.milestone.criteria ?? input.milestone.title,
+      proofBase64: base64,
+      mimeType: input.proofFile.type || "image/jpeg",
+    },
+  });
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const verification_status: StepVerificationStatus = result.verified ? "verified" : "rejected";
   const updated = await updateMilestoneFields(input.milestone.id, {

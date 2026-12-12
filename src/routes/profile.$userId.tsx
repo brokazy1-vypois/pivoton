@@ -514,9 +514,15 @@ function UserProfilePage() {
               />
             </Suspense>
           ) : activeTab === "ideation" && isOwnProfile ? (
+<<<<<<< HEAD
             <div className="mt-6 min-h-0 overflow-hidden rounded-2xl border border-slate-700/60 bg-[#0f172a] p-6 sm:p-8">
               <Suspense fallback={<ProfileTabFallback />}>
                 <IdeationStudio viewport="profile" />
+=======
+            <div className="mt-6 rounded-2xl border border-slate-700/60 bg-[#0f172a] p-6 sm:p-8">
+              <Suspense fallback={<ProfileTabFallback />}>
+                <IdeationStudio />
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               </Suspense>
             </div>
           ) : activeTab === "connections" && isOwnProfile ? (

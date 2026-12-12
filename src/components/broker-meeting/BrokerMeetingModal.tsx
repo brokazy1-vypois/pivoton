@@ -121,12 +121,18 @@ export function BrokerMeetingModal({
         if (!cancelled) setRoomUrl(url);
       })
       .catch((err) => {
+<<<<<<< HEAD
         const description =
           err instanceof Error ? err.message : "Unknown error starting Daily.co room";
         toast.error("Failed to start video room", { description });
         if (import.meta.env.DEV) {
           console.error("[Pivoton Daily] BrokerMeetingModal:", err);
         }
+=======
+        toast.error("Failed to start video room", {
+          description: err instanceof Error ? err.message : "Unknown error",
+        });
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         onOpenChange(false);
       })
       .finally(() => {

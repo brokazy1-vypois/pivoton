@@ -21,10 +21,14 @@ import {
   buildCodeBundleFromHtml,
   ensurePrototypeHtml,
   filterPublicEnvVars,
+<<<<<<< HEAD
   isCodeBundleEmpty,
 } from "@/lib/prototype-sandbox";
 import { v0PlatformStatusServer } from "@/lib/v0-ideation.server";
 import type { V0PlatformStatus } from "@/types/ideation";
+=======
+} from "@/lib/prototype-sandbox";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import {
   derivePrototypeMetadata,
   publishIdeationPrototype,
@@ -90,6 +94,7 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
   const [isPublishing, setIsPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generationWarning, setGenerationWarning] = useState<string | null>(null);
+<<<<<<< HEAD
   const [v0ChatId, setV0ChatId] = useState<string | null>(null);
   const [v0PreviewProxyPath, setV0PreviewProxyPath] = useState<string | null>(null);
   const [v0PlatformStatus, setV0PlatformStatus] = useState<V0PlatformStatus | null>(null);
@@ -105,6 +110,8 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
         }),
       );
   }, []);
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   useEffect(() => {
     const storedEnv = loadEnvVars();
@@ -137,7 +144,10 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
   );
 
   const hasGeminiKey = useMemo(() => hasGeminiKeyConfigured(envVars), [envVars]);
+<<<<<<< HEAD
   const isV0Active = Boolean(v0PlatformStatus?.v0Configured);
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const isApiConnected = connectedApiIds.length > 0;
 
@@ -241,7 +251,10 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
           originalPrompt: originalPrompt ?? prompt,
           isApiConnected: apiConnected,
           connectedApiIds: connectedIds,
+<<<<<<< HEAD
           v0ChatId: v0ChatId ?? undefined,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         },
       });
 
@@ -250,6 +263,7 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
         envVars: prototypeEnvVars,
         wired: apiConnected || effectiveMode === "wire_keys",
       });
+<<<<<<< HEAD
       const bundle =
         result.codeBundle && !isCodeBundleEmpty(result.codeBundle)
           ? result.codeBundle
@@ -260,6 +274,17 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
       if (result.v0ChatId) setV0ChatId(result.v0ChatId);
       setV0PreviewProxyPath(result.v0PreviewProxyPath ?? null);
       setGenerationWarning(result.generationWarning ?? null);
+=======
+      const bundle = buildCodeBundleFromHtml(html);
+
+      setPrototypeHtml(html);
+      setCodeBundle(bundle);
+      setGenerationWarning(
+        result.generationSource === "gemini" || (hasGeminiKeyConfigured(envVars) && !result.generationWarning)
+          ? null
+          : (result.generationWarning ?? null),
+      );
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
       const shouldSkipCards = skipApiCards ?? (apiConnected || effectiveMode === "wire_keys");
 
@@ -273,7 +298,11 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
 
       return result;
     },
+<<<<<<< HEAD
     [activeEnvKeys, envVars, prototypeEnvVars, v0ChatId],
+=======
+    [activeEnvKeys, envVars, prototypeEnvVars],
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   );
 
   const sendMessage = useCallback(
@@ -323,7 +352,11 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
           ...prev,
           createMessage(
             "assistant",
+<<<<<<< HEAD
             `Something went wrong: ${message}. Try again or check your v0 / Gemini configuration.`,
+=======
+            `Something went wrong: ${message}. Try again or check your Gemini API key.`,
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
             { skipApiCards: true },
           ),
         ]);
@@ -347,8 +380,13 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
   const regeneratePreview = useCallback(async () => {
     const lastPrompt = getLastMvpPrompt(messages);
     if (!lastPrompt || isLoading) return;
+<<<<<<< HEAD
     if (!isV0Active && !hasGeminiKeyConfigured(envVars)) {
       setError("Configure V0_API_KEY on the server or add a Gemini key in Agent settings.");
+=======
+    if (!hasGeminiKeyConfigured(envVars)) {
+      setError("Add your Gemini API key in Agent settings first.");
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       return;
     }
 
@@ -377,7 +415,11 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
       setIsLoading(false);
       setLoadingPhase("idle");
     }
+<<<<<<< HEAD
   }, [connectedApiIds, envVars, invokeAgent, isApiConnected, isLoading, isV0Active, messages]);
+=======
+  }, [connectedApiIds, envVars, invokeAgent, isApiConnected, isLoading, messages]);
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const applyKeysAndGenerate = useCallback(
     async (apiId?: string) => {
@@ -567,8 +609,11 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
     persistConnectedApiIds([]);
     setError(null);
     setGenerationWarning(null);
+<<<<<<< HEAD
     setV0ChatId(null);
     setV0PreviewProxyPath(null);
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   }, []);
 
   return {
@@ -579,9 +624,12 @@ export function useIdeationSession(options: UseIdeationSessionOptions = {}) {
     codeBundle,
     metadata,
     hasGeminiKey,
+<<<<<<< HEAD
     isV0Active,
     v0PlatformStatus,
     v0PreviewProxyPath,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     savedPrototypeId,
     savedPrototype,
     isLoading,

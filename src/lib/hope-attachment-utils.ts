@@ -1,4 +1,7 @@
+<<<<<<< HEAD
 import { isLocalChatBlobUrl } from "@/lib/chat-attachment-blob-store";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import type { HopeAttachmentFileType, HopePostAttachment } from "@/types/hope-post";
 
 export const HOPE_ATTACHMENT_ACCEPT =
@@ -98,8 +101,12 @@ export function isLoadableAttachmentUrl(url: string): boolean {
     url.startsWith("http://") ||
     url.startsWith("https://") ||
     url.startsWith("data:") ||
+<<<<<<< HEAD
     url.startsWith("blob:") ||
     isLocalChatBlobUrl(url)
+=======
+    url.startsWith("blob:")
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   );
 }
 
@@ -108,8 +115,12 @@ export function isPersistableAttachmentUrl(url: string): boolean {
   return (
     url.startsWith("http://") ||
     url.startsWith("https://") ||
+<<<<<<< HEAD
     url.startsWith("data:") ||
     isLocalChatBlobUrl(url)
+=======
+    url.startsWith("data:")
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   );
 }
 

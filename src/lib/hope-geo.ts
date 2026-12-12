@@ -71,6 +71,7 @@ export function enrichHopePostsWithGeo(posts: HopePost[], center: GeoCoordinate)
   return posts.map((post, index) => enrichHopePostWithGeo(post, index, center));
 }
 
+<<<<<<< HEAD
 /** At most one hope marker per author (newest post with coordinates wins). */
 export function dedupeHopePostsByUserForMap(posts: HopePost[]): HopePost[] {
   const byUserId = new Map<string, HopePost>();
@@ -88,6 +89,8 @@ export function dedupeHopePostsByUserForMap(posts: HopePost[]): HopePost[] {
   return Array.from(byUserId.values());
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 export function isPostInBounds(post: HopePost, bounds: MapViewportBounds): boolean {
   if (post.latitude == null || post.longitude == null) return false;
 

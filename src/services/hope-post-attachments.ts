@@ -1,5 +1,8 @@
+<<<<<<< HEAD
 import { saveChatAttachmentBlob } from "@/lib/chat-attachment-blob-store";
 import { prepareChatMediaFileForUpload } from "@/lib/chat-media-compress";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { classifyHopeAttachment } from "@/lib/hope-attachment-utils";
 import {
   uploadHopePostAttachmentServer,
@@ -105,6 +108,7 @@ async function uploadViaServer(file: File, userId: string): Promise<HopePostAtta
   }
 }
 
+<<<<<<< HEAD
 function isSupabaseMissingError(error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
   return (
@@ -138,6 +142,12 @@ async function uploadViaClientStorage(file: File, userId: string): Promise<HopeP
   const supabase = getSupabase();
   if (!supabase) {
     return uploadLocalFallback(file);
+=======
+async function uploadViaClientStorage(file: File, userId: string): Promise<HopePostAttachment> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    throw new Error("Supabase storage is not configured.");
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   }
 
   const bucketName = await ensurePostAttachmentsBucket(supabase);
@@ -174,6 +184,7 @@ export async function uploadHopePostAttachment(
   file: File,
   userId: string,
 ): Promise<HopePostAttachment> {
+<<<<<<< HEAD
   const uploadFile = await prepareHopeAttachmentFile(file);
 
   if (!getSupabase()) {
@@ -194,6 +205,26 @@ export async function uploadHopePostAttachment(
 
     if (storageUnavailable) {
       return uploadLocalFallback(uploadFile);
+=======
+  try {
+    const fromServer = await uploadViaServer(file, userId);
+    if (fromServer) return fromServer;
+
+    return await uploadViaClientStorage(file, userId);
+  } catch (error) {
+    const parsed = parseStorageUploadError(error);
+    const storageUnavailable = parsed.isBucketError || isStorageBucketSetupError(error);
+
+    if (storageUnavailable && file.size <= MAX_INLINE_ATTACHMENT_BYTES) {
+      return uploadInlineAttachment(file);
+    }
+
+    if (storageUnavailable && file.size > MAX_INLINE_ATTACHMENT_BYTES) {
+      throw new StorageBucketSetupError(
+        getPostAttachmentsBucketName(),
+        `File is too large for inline upload (${Math.round(file.size / (1024 * 1024))} MB). Add SUPABASE_SERVICE_ROLE_KEY to .env.local or create the post-attachments bucket in Supabase.`,
+      );
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     }
 
     throw error instanceof Error ? error : new Error(parsed.message);

@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+<<<<<<< HEAD
 import { ChevronDown, Loader2, Send, Sparkles } from "lucide-react";
+=======
+import { Loader2, Send, Sparkles } from "lucide-react";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { Button } from "@/components/ui/button";
 import { ApiRecommendationCard } from "@/components/ideation/ApiRecommendationCard";
 import { GeminiKeyPanel } from "@/components/ideation/GeminiKeyPanel";
@@ -25,6 +29,7 @@ interface IdeationChatPanelProps {
   onEnvVarChange: (key: string, value: string) => void;
   onApplyAndGenerate?: (apiId: string) => void;
   onRegeneratePreview?: () => void;
+<<<<<<< HEAD
   isV0Active?: boolean;
   className?: string;
 }
@@ -44,6 +49,15 @@ function TypingIndicator({
       : isV0Active
         ? "v0 is generating your UI…"
         : "Ideation agent is building your prototype…";
+=======
+}
+
+function TypingIndicator({ loadingPhase }: { loadingPhase: IdeationLoadingPhase }) {
+  const message =
+    loadingPhase === "wiring"
+      ? "Wiring Supabase keys and scaffolding prototype…"
+      : "Ideation agent is building your prototype…";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   return (
     <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -67,8 +81,11 @@ export function IdeationChatPanel({
   onEnvVarChange,
   onApplyAndGenerate,
   onRegeneratePreview,
+<<<<<<< HEAD
   isV0Active = false,
   className,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }: IdeationChatPanelProps) {
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -94,6 +111,7 @@ export function IdeationChatPanel({
   };
 
   return (
+<<<<<<< HEAD
     <div
       className={cn(
         "flex h-full max-h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-700/80 bg-[#1e293b]",
@@ -101,10 +119,15 @@ export function IdeationChatPanel({
       )}
     >
       <header className="shrink-0 border-b border-slate-700/60 px-4 py-3">
+=======
+    <div className="flex h-full min-h-[520px] flex-col rounded-xl border border-slate-700/80 bg-[#1e293b]">
+      <div className="border-b border-slate-700/60 px-4 py-3">
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-cyan-400" />
           <span className="text-sm font-medium text-slate-200">Ideation agent</span>
           <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-medium text-cyan-400">
+<<<<<<< HEAD
             {isV0Active ? "v0" : "Gemini"}
           </span>
         </div>
@@ -215,6 +238,106 @@ export function IdeationChatPanel({
             </div>
           </div>
         </details>
+=======
+            Gemini
+          </span>
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
+        {messages.map((msg) => (
+          <div
+            key={msg.id}
+            className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}
+          >
+            <div
+              className={cn(
+                "max-w-[92%] rounded-xl px-4 py-3 text-sm leading-relaxed",
+                msg.role === "user"
+                  ? "bg-cyan-600/20 text-slate-100"
+                  : "border border-slate-700/60 bg-slate-900/60 text-slate-300",
+              )}
+            >
+              <p className="whitespace-pre-wrap">{msg.content}</p>
+
+              {msg.recommendedApiIds &&
+                msg.recommendedApiIds.length > 0 &&
+                !msg.skipApiCards &&
+                msg.id === latestScaffoldMessageId &&
+                !isApiConnected && (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      Recommended APIs
+                    </p>
+                    {msg.recommendedApiIds.map((apiId) => (
+                      <ApiRecommendationCard
+                        key={apiId}
+                        apiId={apiId}
+                        envVars={envVars}
+                        onEnvVarChange={onEnvVarChange}
+                        onApplyAndGenerate={onApplyAndGenerate}
+                        isGenerating={isLoading && loadingPhase === "wiring"}
+                        isConnected={connectedApiIds.includes(apiId)}
+                      />
+                    ))}
+                  </div>
+                )}
+
+              {isApiConnected && connectedApiIds.length > 0 && msg.id === messages.at(-1)?.id && (
+                <div className="mt-4 space-y-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-500/80">
+                    Active integrations
+                  </p>
+                  {connectedApiIds.map((apiId) => (
+                    <ApiRecommendationCard
+                      key={apiId}
+                      apiId={apiId}
+                      envVars={envVars}
+                      onEnvVarChange={onEnvVarChange}
+                      isConnected
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {isLoading && (
+          <div className="flex justify-start">
+            <div className="rounded-xl border border-slate-700/60 bg-slate-900/60 px-4 py-3">
+              <TypingIndicator loadingPhase={loadingPhase} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-slate-700/60 p-4">
+        <div className="mb-3">
+          <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+            Agent settings
+          </p>
+          <GeminiKeyPanel
+            envVars={envVars}
+            onEnvVarChange={onEnvVarChange}
+            onRegenerate={onRegeneratePreview}
+          />
+        </div>
+
+        <div className="mb-3 flex flex-wrap gap-2">
+          {QUICK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={isLoading}
+              onClick={() => onSend(prompt)}
+              className="rounded-full border border-slate-600/80 bg-slate-900/50 px-3 py-1 text-[11px] text-slate-400 transition-colors hover:border-cyan-500/40 hover:text-cyan-300 disabled:opacity-50"
+            >
+              {prompt.length > 42 ? `${prompt.slice(0, 40)}…` : prompt}
+            </button>
+          ))}
+        </div>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
         <div className="flex gap-2">
           <textarea
@@ -240,7 +363,11 @@ export function IdeationChatPanel({
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
+<<<<<<< HEAD
       </footer>
+=======
+      </div>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     </div>
   );
 }

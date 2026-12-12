@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Package, ShoppingBag, Store } from "lucide-react";
+<<<<<<< HEAD
 import { toast } from "sonner";
 import { ProductDetailModal } from "@/components/shop/ProductDetailModal";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,11 @@ import {
   shopProductDetailSearch,
   shopProductSearchFromHopeFeed,
 } from "@/lib/shop-link-parser";
+=======
+import { ProductDetailModal } from "@/components/shop/ProductDetailModal";
+import { Button } from "@/components/ui/button";
+import { formatUsd } from "@/lib/pivoton-erp";
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { cn } from "@/lib/utils";
 import type { ErpInventoryItem } from "@/types/erp";
 
@@ -20,8 +26,11 @@ const EDGE_PAD_PX = (VIEWPORT_HEIGHT_PX - ITEM_HEIGHT_PX) / 2;
 interface HopeAttachedProductsWidgetProps {
   products: ErpInventoryItem[];
   className?: string;
+<<<<<<< HEAD
   /** Hope post id — used for in-feed PDV + return-to-feed when buying on /shop */
   hopePostId?: string;
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 }
 
 function focusStyles(strength: number) {
@@ -36,6 +45,7 @@ function focusStyles(strength: number) {
 function AttachedProductRow({
   product,
   focusStrength,
+<<<<<<< HEAD
   onViewProduct,
   buySearch,
 }: {
@@ -46,10 +56,19 @@ function AttachedProductRow({
 }) {
   const sku = normalizeShopProductSku(product.pivoton_sku);
   const canOpen = Boolean(sku);
+=======
+  onOpenDetail,
+}: {
+  product: ErpInventoryItem;
+  focusStrength: number;
+  onOpenDetail: (product: ErpInventoryItem) => void;
+}) {
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const inStock = product.warehouse_stock > 0;
   const isFocused = focusStrength >= 0.55;
   const visuals = focusStyles(focusStrength);
 
+<<<<<<< HEAD
   const handleView = () => {
     if (!isFocused) return;
     if (!canOpen) {
@@ -61,6 +80,8 @@ function AttachedProductRow({
     onViewProduct(product);
   };
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   return (
     <div
       data-carousel-item
@@ -72,7 +93,11 @@ function AttachedProductRow({
     >
       <button
         type="button"
+<<<<<<< HEAD
         onClick={handleView}
+=======
+        onClick={() => isFocused && onOpenDetail(product)}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         tabIndex={isFocused ? 0 : -1}
         className={cn(
           "relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-surface-2",
@@ -97,7 +122,11 @@ function AttachedProductRow({
       <div className={cn("min-w-0 flex-1", !isFocused && "pointer-events-none")}>
         <button
           type="button"
+<<<<<<< HEAD
           onClick={handleView}
+=======
+          onClick={() => isFocused && onOpenDetail(product)}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
           tabIndex={isFocused ? 0 : -1}
           className={cn(
             "line-clamp-1 w-full text-left text-[11px] font-medium leading-snug",
@@ -116,6 +145,7 @@ function AttachedProductRow({
             size="sm"
             variant="secondary"
             className="h-6 flex-1 px-1.5 text-[10px]"
+<<<<<<< HEAD
             disabled={!isFocused || !canOpen}
             tabIndex={isFocused ? 0 : -1}
             onClick={handleView}
@@ -141,12 +171,37 @@ function AttachedProductRow({
               variant="ghost"
               className="h-6 flex-1 px-1.5 text-[10px]"
               disabled={!isFocused || !canOpen || !inStock}
+=======
+            disabled={!inStock || !isFocused}
+            tabIndex={isFocused ? 0 : -1}
+            onClick={() => onOpenDetail(product)}
+          >
+            View
+          </Button>
+          <Button
+            asChild
+            size="sm"
+            variant="ghost"
+            className="h-6 flex-1 px-1.5 text-[10px]"
+            disabled={!inStock || !isFocused}
+            tabIndex={isFocused ? 0 : -1}
+          >
+            <Link
+              to="/shop"
+              search={{ tab: "shopping", sku: product.pivoton_sku }}
+              aria-hidden={!isFocused}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               tabIndex={isFocused ? 0 : -1}
             >
               <ShoppingBag className="mr-0.5 h-3 w-3" />
               Buy
+<<<<<<< HEAD
             </Button>
           )}
+=======
+            </Link>
+          </Button>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         </div>
       </div>
     </div>
@@ -191,15 +246,20 @@ function useCarouselFocusStrengths(itemCount: number) {
   return { scrollRef, strengths };
 }
 
+<<<<<<< HEAD
 export function HopeAttachedProductsWidget({
   products,
   className,
   hopePostId,
 }: HopeAttachedProductsWidgetProps) {
+=======
+export function HopeAttachedProductsWidget({ products, className }: HopeAttachedProductsWidgetProps) {
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const navigate = useNavigate();
   const [detailProduct, setDetailProduct] = useState<ErpInventoryItem | null>(null);
   const { scrollRef, strengths } = useCarouselFocusStrengths(products.length);
 
+<<<<<<< HEAD
   const openProductDetail = useCallback((product: ErpInventoryItem) => {
     if (!normalizeShopProductSku(product.pivoton_sku)) {
       toast.error("Product link unavailable", {
@@ -225,6 +285,8 @@ export function HopeAttachedProductsWidget({
     [hopePostId, navigate],
   );
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   if (products.length === 0) return null;
 
   const canScroll = products.length > 1;
@@ -271,6 +333,7 @@ export function HopeAttachedProductsWidget({
             onWheel={(event) => event.stopPropagation()}
           >
             <div className="flex flex-col gap-1">
+<<<<<<< HEAD
               {products.map((product, index) => {
                 const buySearch = shopProductSearchFromHopeFeed(product.pivoton_sku, { hopePostId });
                 return (
@@ -283,6 +346,16 @@ export function HopeAttachedProductsWidget({
                   />
                 );
               })}
+=======
+              {products.map((product, index) => (
+                <AttachedProductRow
+                  key={product.pivoton_sku}
+                  product={product}
+                  focusStrength={strengths[index] ?? (index === 0 ? 1 : 0.35)}
+                  onOpenDetail={setDetailProduct}
+                />
+              ))}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
             </div>
           </div>
         </div>
@@ -294,7 +367,14 @@ export function HopeAttachedProductsWidget({
         onOpenChange={(open) => {
           if (!open) setDetailProduct(null);
         }}
+<<<<<<< HEAD
         onCheckout={checkoutFromFeed}
+=======
+        onCheckout={(item) => {
+          setDetailProduct(null);
+          void navigate({ to: "/shop", search: { tab: "shopping", sku: item.pivoton_sku } });
+        }}
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
       />
     </>
   );

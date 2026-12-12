@@ -6,7 +6,10 @@ import { ContactSearchMap, type MapLocationClick } from "@/components/hope-feed/
 import { ContactUserSearchBar } from "@/components/hope-feed/ContactUserSearchBar";
 import { TrendingHopesPanel } from "@/components/hope-feed/TrendingHopesPanel";
 import { MapLocationDetailPanel } from "@/components/hangout/MapLocationDetailPanel";
+<<<<<<< HEAD
 import { useProfileAvatar } from "@/context/ProfileAvatarContext";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { useHangout } from "@/context/HangoutContext";
 import { useUserMapCenter } from "@/hooks/useUserMapCenter";
 import {
@@ -17,7 +20,10 @@ import {
 } from "@/lib/hope-geo";
 import { fetchVenueAtCoordinate, pickPoiFromMapFeatures, buildFallbackVenue } from "@/lib/mapbox-places";
 import {
+<<<<<<< HEAD
   dedupeUserMapProfilesByUserId,
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   fetchAllUserMapProfiles,
   filterProfilesInBounds,
   formatUserMapLocation,
@@ -61,8 +67,11 @@ export function ContactSearchView({
     userId: string;
   } | null>(null);
 
+<<<<<<< HEAD
   const { getAvatarMedia, prefetchAvatarMedia } = useProfileAvatar();
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const profilesQuery = useQuery({
     queryKey: ["user-map-profiles"],
     queryFn: fetchAllUserMapProfiles,
@@ -86,6 +95,7 @@ export function ContactSearchView({
 
   const nearbyUsers = useMemo(() => {
     const inBounds = filterProfilesInBounds(allProfiles, bounds);
+<<<<<<< HEAD
     if (!mapFocus) return dedupeUserMapProfilesByUserId(inBounds);
 
     const focusedProfile = allProfiles.find((profile) => profile.user_id === mapFocus.userId);
@@ -94,6 +104,16 @@ export function ContactSearchView({
     }
 
     return dedupeUserMapProfilesByUserId([focusedProfile, ...inBounds]);
+=======
+    if (!mapFocus) return inBounds;
+
+    const focusedProfile = allProfiles.find((profile) => profile.user_id === mapFocus.userId);
+    if (!focusedProfile || inBounds.some((profile) => profile.user_id === mapFocus.userId)) {
+      return inBounds;
+    }
+
+    return [focusedProfile, ...inBounds];
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   }, [allProfiles, bounds, mapFocus]);
 
   const trendingPosts = useMemo(
@@ -101,6 +121,7 @@ export function ContactSearchView({
     [geoPosts, bounds, replyCountByPost],
   );
 
+<<<<<<< HEAD
   const avatarPrefetchIds = useMemo(() => {
     const ids = new Set<string>();
     for (const profile of nearbyUsers) ids.add(profile.user_id);
@@ -131,6 +152,8 @@ export function ContactSearchView({
     return urls;
   }, [avatarPrefetchIds, getAvatarMedia, avatarRevision]);
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   const activeLabel = mapFocus?.label ?? geoLabel;
   const flyToCenter = mapFocus?.center ?? (isLocating ? null : geoCenter);
   const lightingCenter = mapFocus?.center ?? geoCenter;
@@ -204,7 +227,10 @@ export function ContactSearchView({
               currentUserId={user?.id ?? null}
               selectedPostId={selectedPostId}
               focusUserId={mapFocus?.userId ?? null}
+<<<<<<< HEAD
               memberAvatarUrls={memberAvatarUrls}
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               onBoundsChange={setBounds}
               onSelectPost={handleSelectPost}
               onLocationClick={handleMapLocationClick}

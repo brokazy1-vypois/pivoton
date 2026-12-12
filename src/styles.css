@@ -4,6 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
+<<<<<<< HEAD
 @keyframes global-ai-orb-pulse {
   0%,
   100% {
@@ -26,6 +27,8 @@
   transform: scale(1.08);
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 /*
  * Pivoton design system — deep navy capital-markets aesthetic with
  * emerald "protected" accents and a restrained gold for premium tiers.
@@ -250,6 +253,7 @@
   border-radius: 9999px;
 }
 
+<<<<<<< HEAD
 /* Ideation agent — chat history scrollbar (pairs with flex-1 overflow-y-auto) */
 .ideation-chat-scroll {
   scrollbar-gutter: stable;
@@ -277,6 +281,8 @@
   background: rgb(71 85 105);
 }
 
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 @keyframes voice-bar {
   0%,
   100% {
@@ -383,6 +389,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-glass-wave,
+<<<<<<< HEAD
   .liquid-glass-shimmer,
   .sponsor-ad-siri-mesh,
   .sponsor-ad-chrome-mesh,
@@ -836,6 +843,9 @@
   .package-tracking-siri-orb,
   .package-tracking-siri-wave,
   .package-tracking-current-node {
+=======
+  .liquid-glass-shimmer {
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
     animation: none;
   }
 }

@@ -11,8 +11,13 @@ import {
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import {
+<<<<<<< HEAD
   computeAvatarCropLayout,
   defaultAvatarCrop,
+=======
+  defaultAvatarCrop,
+  fitScaleForViewport,
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   type ProfileAvatarCrop,
   type ProfileAvatarMediaType,
 } from "@/lib/profile-avatar-media";
@@ -44,6 +49,11 @@ export function AvatarMediaCropper({
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(
     null,
   );
+<<<<<<< HEAD
+=======
+  const imageRef = useRef<HTMLImageElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   useEffect(() => {
     if (!open || !file) {
@@ -80,6 +90,7 @@ export function AvatarMediaCropper({
     return () => URL.revokeObjectURL(objectUrl);
   }, [open, file, mediaType]);
 
+<<<<<<< HEAD
   const hasMetrics = naturalSize.width > 0 && naturalSize.height > 0;
   const layout = hasMetrics
     ? computeAvatarCropLayout(naturalSize.width, naturalSize.height, crop, VIEWPORT_SIZE)
@@ -93,6 +104,16 @@ export function AvatarMediaCropper({
         top: layout.top,
       }
     : undefined;
+=======
+  const fitScale =
+    naturalSize.width && naturalSize.height
+      ? fitScaleForViewport(naturalSize.width, naturalSize.height, VIEWPORT_SIZE)
+      : 1;
+
+  const displayScale = fitScale * crop.scale;
+  const drawWidth = naturalSize.width * displayScale;
+  const drawHeight = naturalSize.height * displayScale;
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -129,6 +150,15 @@ export function AvatarMediaCropper({
     }));
   }, []);
 
+<<<<<<< HEAD
+=======
+  const mediaStyle = {
+    width: drawWidth || "100%",
+    height: drawHeight || "100%",
+    transform: `translate(calc(-50% + ${crop.offsetX}px), calc(-50% + ${crop.offsetY}px))`,
+  };
+
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -142,7 +172,11 @@ export function AvatarMediaCropper({
         <div className="flex flex-col items-center gap-4 py-2">
           <div
             className={cn(
+<<<<<<< HEAD
               "relative aspect-square touch-none overflow-hidden rounded-full border-2 border-primary/40 bg-[#0a0f18]",
+=======
+              "relative touch-none overflow-hidden rounded-full border-2 border-primary/40 bg-[#0a0f18]",
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               "cursor-grab active:cursor-grabbing",
             )}
             style={{ width: VIEWPORT_SIZE, height: VIEWPORT_SIZE }}
@@ -158,29 +192,51 @@ export function AvatarMediaCropper({
               </div>
             )}
 
+<<<<<<< HEAD
             {previewUrl && hasMetrics && mediaType === "video" ? (
               <video
                 src={previewUrl}
                 className="absolute max-w-none select-none"
+=======
+            {previewUrl && mediaType === "video" ? (
+              <video
+                ref={videoRef}
+                src={previewUrl}
+                className="absolute left-1/2 top-1/2 max-w-none select-none"
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
                 style={mediaStyle}
                 autoPlay
                 loop
                 muted
                 playsInline
               />
+<<<<<<< HEAD
             ) : previewUrl && hasMetrics ? (
               <img
                 src={previewUrl}
                 alt="Avatar preview"
                 draggable={false}
                 className="absolute max-w-none select-none"
+=======
+            ) : previewUrl ? (
+              <img
+                ref={imageRef}
+                src={previewUrl}
+                alt="Avatar preview"
+                draggable={false}
+                className="absolute left-1/2 top-1/2 max-w-none select-none"
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
                 style={mediaStyle}
               />
             ) : null}
 
             <div
               aria-hidden
+<<<<<<< HEAD
               className="pointer-events-none absolute inset-0 rounded-full"
+=======
+              className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_9999px_rgba(0,0,0,0.35)]"
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
               style={{
                 boxShadow: "inset 0 0 0 9999px rgba(0,0,0,0.35)",
                 mask: "radial-gradient(circle 140px at center, transparent 139px, black 140px)",

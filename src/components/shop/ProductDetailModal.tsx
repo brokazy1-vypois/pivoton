@@ -8,8 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+<<<<<<< HEAD
 import { WishlistToggleButton } from "@/components/shop/WishlistToggleButton";
 import { useOptionalShopWishlist } from "@/context/ShopWishlistContext";
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/pivoton-erp";
@@ -29,7 +32,10 @@ export function ProductDetailModal({
   onCheckout,
 }: ProductDetailModalProps) {
   const [imageFailed, setImageFailed] = useState(false);
+<<<<<<< HEAD
   const wishlist = useOptionalShopWishlist();
+=======
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
 
   if (!product) return null;
 
@@ -98,6 +104,7 @@ export function ProductDetailModal({
           </div>
         </div>
 
+<<<<<<< HEAD
         <DialogFooter className="flex-col gap-3 sm:flex-row sm:justify-between">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             <X className="mr-1.5 h-4 w-4" /> Close
@@ -119,6 +126,24 @@ export function ProductDetailModal({
               Pay with Pivoton
             </Button>
           </div>
+=======
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <X className="mr-1.5 h-4 w-4" /> Close
+          </Button>
+          <Button
+            type="button"
+            className="bg-[#00E599] text-[#0B132B] hover:bg-[#00E599]/90"
+            disabled={!inStock}
+            onClick={() => {
+              onCheckout(product);
+              onOpenChange(false);
+            }}
+          >
+            <CreditCard className="mr-1.5 h-4 w-4" />
+            Pay with Pivoton
+          </Button>
+>>>>>>> a7550bc7261f125830e394d316e9cc1f475c14b2
         </DialogFooter>
       </DialogContent>
     </Dialog>
